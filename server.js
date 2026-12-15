@@ -24,6 +24,8 @@ async function passwordVerify(password,stored){try{const [saltHex,keyHex]=stored
 async function migrate(){
  await pool.query(`
  CREATE TABLE IF NOT EXISTS users(id BIGSERIAL PRIMARY KEY,full_name TEXT NOT NULL,email TEXT NOT NULL UNIQUE,phone TEXT NOT NULL DEFAULT '',password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'member' CHECK(role IN ('member','staff','admin')),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),is_active BOOLEAN NOT NULL DEFAULT TRUE);
+ ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;
+ CREATE UNIQUE INDEX IF NOT EXISTS users_username_unique_idx ON users(LOWER(username)) WHERE username IS NOT NULL;
  CREATE TABLE IF NOT EXISTS sessions(id BIGSERIAL PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,token_hash TEXT NOT NULL UNIQUE,expires_at TIMESTAMPTZ NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
  CREATE INDEX IF NOT EXISTS sessions_token_idx ON sessions(token_hash);
  CREATE TABLE IF NOT EXISTS memberships(id BIGSERIAL PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id),member_number TEXT NOT NULL UNIQUE,plan_name TEXT NOT NULL,starts_on DATE NOT NULL,ends_on DATE NOT NULL,status TEXT NOT NULL CHECK(status IN ('active','inactive','expired','cancelled')),payment_amount NUMERIC(10,2) NOT NULL DEFAULT 0,payment_method TEXT NOT NULL DEFAULT 'other',payment_status TEXT NOT NULL DEFAULT 'recorded',created_by BIGINT REFERENCES users(id),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
@@ -41,7 +43,7 @@ async function auth(req,res,next){
 }
 const requireStaff=(req,res,next)=>["staff","admin"].includes(req.user.role)?next():res.status(403).json({error:"Tato část je pouze pro zaměstnance."});
 const requireAdmin=(req,res,next)=>req.user.role==="admin"?next():res.status(403).json({error:"Tato akce je pouze pro administrátora."});
-const safeUser=u=>({id:u.id,fullName:u.full_name,email:u.email,phone:u.phone,role:u.role});
+const safeUser=u=>({id:u.id,fullName:u.full_name,email:u.email,username:u.username||null,phone:u.phone,role:u.role});
 app.use("/api",(req,res,next)=>{if(!pool)return res.status(503).json({error:"Portál čeká na nastavení DATABASE_URL v Renderu."});next()});
 app.get("/healthz",asyncRoute(async(req,res)=>{if(pool)await pool.query("SELECT 1");res.json({ok:true,databaseConfigured})}));
 app.post("/api/register",asyncRoute(async(req,res)=>{
@@ -51,8 +53,8 @@ app.post("/api/register",asyncRoute(async(req,res)=>{
  try{const r=await pool.query("INSERT INTO users(full_name,email,phone,password_hash) VALUES($1,$2,$3,$4) RETURNING id,full_name,email,phone,role",[fullName,email,phone,hash]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'member_registered',$1)",[r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0]),message:"Registrace proběhla. Členství zatím není aktivní; permici ti vystaví zaměstnanec na místě."})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Účet s tímto e-mailem už existuje."});throw e}
 }));
 app.post("/api/login",asyncRoute(async(req,res)=>{
- const email=cleanEmail(req.body.email),password=String(req.body.password||"");
- const r=await pool.query("SELECT * FROM users WHERE email=$1 AND is_active=TRUE",[email]);
+ const identifier=String(req.body.identifier||req.body.email||"").trim().toLowerCase(),password=String(req.body.password||"");
+ const r=await pool.query("SELECT * FROM users WHERE (LOWER(email)=$1 OR LOWER(username)=$1) AND is_active=TRUE LIMIT 1",[identifier]);
  if(!r.rowCount||!(await passwordVerify(password,r.rows[0].password_hash)))return res.status(401).json({error:"Nesprávný e-mail nebo heslo."});
  const token=randomToken();await pool.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')",[r.rows[0].id,hashToken(token)]);
  res.setHeader("Set-Cookie",`laf_session=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_DAYS*86400}`);
@@ -69,10 +71,10 @@ app.post("/api/bootstrap-admin",asyncRoute(async(req,res)=>{
  if(!setup||!req.get("x-setup-key")||!crypto.timingSafeEqual(Buffer.from(String(req.get("x-setup-key"))),Buffer.from(setup)))return res.status(403).json({error:"Zřízení administrátora není povoleno. Zkontroluj STAFF_SETUP_KEY."});
  const count=await pool.query("SELECT COUNT(*)::int AS n FROM users WHERE role='admin'");
  if(count.rows[0].n>0)return res.status(409).json({error:"První administrátor už byl vytvořen."});
- const fullName=String(req.body.fullName||"").trim(),email=cleanEmail(req.body.email),password=String(req.body.password||"");
- if(fullName.length<3||!validEmail(email)||password.length<12)return res.status(400).json({error:"Vyplň jméno, e-mail a heslo o délce alespoň 12 znaků."});
+ const fullName=String(req.body.fullName||"").trim(),email=cleanEmail(req.body.email),username=String(req.body.username||"admin").trim().toLowerCase(),password=String(req.body.password||"");
+ if(fullName.length<3||!validEmail(email)||! /^[a-z0-9._-]{3,30}$/.test(username)||password.length<12)return res.status(400).json({error:"Vyplň jméno, e-mail a heslo o délce alespoň 12 znaků."});
  const hash=await passwordHash(password);
- try{const r=await pool.query("INSERT INTO users(full_name,email,password_hash,role) VALUES($1,$2,$3,'admin') RETURNING id,full_name,email,phone,role",[fullName,email,hash]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'admin_bootstrapped',$1)",[r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0]),message:"Administrátor vytvořen. Odeber nebo změň STAFF_SETUP_KEY v nastavení služby."})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Tento e-mail už existuje."});throw e}
+ try{const r=await pool.query("INSERT INTO users(full_name,email,username,password_hash,role) VALUES($1,$2,$3,$4,'admin') RETURNING id,full_name,email,username,phone,role",[fullName,email,username,hash]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'admin_bootstrapped',$1)",[r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0]),message:"Administrátor vytvořen. Odeber nebo změň STAFF_SETUP_KEY v nastavení služby."})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Tento e-mail už existuje."});throw e}
 }));
 app.get("/api/staff/members",auth,requireStaff,asyncRoute(async(req,res)=>{
  const q=String(req.query.q||"").trim().slice(0,100);
