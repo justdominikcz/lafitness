@@ -138,7 +138,7 @@ app.get("/api/admin/summary",auth,requireAdmin,asyncRoute(async(req,res)=>{
  res.json(r.rows[0]);
 }));
 app.use(express.static(path.join(__dirname,"public"),{extensions:["html"]}));
-app.get("/portal",(req,res)=>res.sendFile(path.join(__dirname,"public","portal.html")));
+app.get("/portal",(req,res)=>{res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, proxy-revalidate");res.setHeader("Pragma","no-cache");res.setHeader("Expires","0");res.sendFile(path.join(__dirname,"public","portal.html"))});
 app.get("/kontakty",(req,res)=>res.sendFile(path.join(__dirname,"public","kontakty.html")));
 app.get("/o-kancelari",(req,res)=>res.sendFile(path.join(__dirname,"public","o-kancelari.html")));
 app.use((err,req,res,next)=>{console.error(err);res.status(500).json({error:"Něco se pokazilo. Zkus to prosím znovu."})});
