@@ -106,6 +106,27 @@ app.post("/api/admin/employees",auth,requireAdmin,asyncRoute(async(req,res)=>{
  if(fullName.length<3||!validEmail(email)||password.length<12)return res.status(400).json({error:"Vyplň jméno, e-mail a heslo o délce alespoň 12 znaků."});
  const hash=await passwordHash(password);try{const r=await pool.query("INSERT INTO users(full_name,email,phone,password_hash,role) VALUES($1,$2,$3,$4,$5) RETURNING id,full_name,email,phone,role",[fullName,email,phone,hash,role]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'employee_created',$2)",[req.user.id,r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0])})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Tento e-mail už existuje."});throw e}
 }));
+app.get("/api/admin/employees",auth,requireAdmin,asyncRoute(async(req,res)=>{
+ const r=await pool.query("SELECT id,full_name,email,phone,role,is_active,created_at FROM users WHERE role IN ('staff','admin') ORDER BY role DESC,full_name ASC");
+ res.json({employees:r.rows});
+}));
+app.patch("/api/admin/employees/:id",auth,requireAdmin,asyncRoute(async(req,res)=>{
+ const id=Number(req.params.id),fullName=String(req.body.fullName||"").trim(),email=cleanEmail(req.body.email),phone=String(req.body.phone||"").trim(),role=req.body.role,active=req.body.isActive===true,password=String(req.body.password||"");
+ if(!Number.isSafeInteger(id)||id<1||fullName.length<3||fullName.length>120||!validEmail(email)||email.length>254||phone.length>40||!["staff","admin"].includes(role)|| (password&& (password.length<12||password.length>128)))return res.status(400).json({error:"Zkontroluj jméno, e-mail, telefon, roli a případné nové heslo (min. 12 znaků)."});
+ if(id===Number(req.user.id)&&(!active||role!=="admin"))return res.status(400).json({error:"Svůj vlastní administrátorský účet nemůžeš deaktivovat ani změnit na zaměstnance."});
+ const admins=await pool.query("SELECT COUNT(*)::int AS n FROM users WHERE role='admin' AND is_active=TRUE");
+ const target=await pool.query("SELECT role,is_active FROM users WHERE id=$1 AND role IN ('staff','admin')",[id]);
+ if(!target.rowCount)return res.status(404).json({error:"Zaměstnanecký účet nebyl nalezen."});
+ if(target.rows[0].role==="admin"&&target.rows[0].is_active&&(!active||role!=="admin")&&admins.rows[0].n<=1)return res.status(400).json({error:"Nelze odebrat nebo deaktivovat posledního aktivního administrátora."});
+ try{
+  let r;
+  if(password){const hash=await passwordHash(password);r=await pool.query("UPDATE users SET full_name=$1,email=$2,phone=$3,role=$4,is_active=$5,password_hash=$6 WHERE id=$7 RETURNING id,full_name,email,phone,role,is_active",[fullName,email,phone,role,active,hash]);}
+  else r=await pool.query("UPDATE users SET full_name=$1,email=$2,phone=$3,role=$4,is_active=$5 WHERE id=$6 RETURNING id,full_name,email,phone,role,is_active",[fullName,email,phone,role,active,id]);
+  await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'employee_updated',$2,$3)",[req.user.id,id,JSON.stringify({role,isActive:active,passwordChanged:Boolean(password)})]);
+  if(!active)await pool.query("DELETE FROM sessions WHERE user_id=$1",[id]);
+  res.json({employee:r.rows[0],message:"Zaměstnanecký účet byl upraven."});
+ }catch(e){if(e.code==="23505")return res.status(409).json({error:"Tento e-mail už používá jiný účet."});throw e}
+}));
 app.get("/api/admin/summary",auth,requireAdmin,asyncRoute(async(req,res)=>{
  const r=await pool.query("SELECT COUNT(*) FILTER(WHERE role='member')::int AS members,COUNT(*) FILTER(WHERE role IN ('staff','admin'))::int AS employees,COUNT(*) FILTER(WHERE role='member' AND id IN(SELECT user_id FROM memberships WHERE status='active' AND starts_on<=CURRENT_DATE AND ends_on>=CURRENT_DATE))::int AS active_members FROM users WHERE is_active=TRUE");
  res.json(r.rows[0]);
