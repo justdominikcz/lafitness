@@ -25,6 +25,7 @@ async function migrate(){
  await pool.query(`
  CREATE TABLE IF NOT EXISTS users(id BIGSERIAL PRIMARY KEY,full_name TEXT NOT NULL,email TEXT NOT NULL UNIQUE,phone TEXT NOT NULL DEFAULT '',password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'member' CHECK(role IN ('member','staff','admin')),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),is_active BOOLEAN NOT NULL DEFAULT TRUE);
  ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;
+ ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
  ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
  ALTER TABLE users ADD CONSTRAINT users_role_check CHECK(role IN ('member','staff','management','admin'));
  UPDATE users SET role='admin' WHERE LOWER(email)='admin@lafitness.ls';
@@ -40,7 +41,7 @@ async function migrate(){
 async function auth(req,res,next){
  const token=req.cookies?.laf_session || (req.get("cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("laf_session="))?.slice("laf_session=".length);
  if(!token)return res.status(401).json({error:"Přihlas se prosím."});
- const result=await pool.query("SELECT u.id,u.full_name,u.email,u.username,u.phone,u.role,u.is_active,s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW() AND u.is_active=TRUE",[hashToken(decodeURIComponent(token))]);
+ const result=await pool.query("SELECT u.id,u.full_name,u.email,u.username,u.phone,u.role,u.is_active,u.must_change_password,s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW() AND u.is_active=TRUE",[hashToken(decodeURIComponent(token))]);
  if(!result.rowCount)return res.status(401).json({error:"Relace vypršela. Přihlas se znovu."});
  req.user=result.rows[0];req.sessionId=req.user.session_id;next();
 }
@@ -65,11 +66,19 @@ app.post("/api/login",asyncRoute(async(req,res)=>{
  res.setHeader("Set-Cookie",`laf_session=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_DAYS*86400}`);
  await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'login')",[r.rows[0].id]);res.json({user:safeUser(r.rows[0])});
 }));
+app.post("/api/me/change-password",auth,asyncRoute(async(req,res)=>{
+ const password=String(req.body.password||"");
+ if(password.length<12||password.length>128)return res.status(400).json({error:"Nové heslo musí mít alespoň 12 znaků."});
+ const hash=await passwordHash(password);
+ await pool.query("UPDATE users SET password_hash=$1,must_change_password=FALSE WHERE id=$2",[hash,req.user.id]);
+ await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'password_changed')",[req.user.id]);
+ res.json({message:"Heslo bylo změněno. Nyní můžeš pokračovat."});
+}));
 app.post("/api/logout",auth,asyncRoute(async(req,res)=>{await pool.query("DELETE FROM sessions WHERE id=$1",[req.sessionId]);res.setHeader("Set-Cookie","laf_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0");res.json({ok:true})}));
 app.get("/api/me",auth,asyncRoute(async(req,res)=>{
  const user=safeUser(req.user);
  const m=await pool.query("SELECT id,member_number,plan_name,starts_on,ends_on,status,payment_amount,payment_method,payment_status FROM memberships WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1",[req.user.id]);
- res.json({user,membership:m.rows[0]||null});
+ res.json({user,membership:m.rows[0]||null,mustChangePassword:Boolean(req.user.must_change_password)});
 }));
 app.get("/_admin-setup/:token",(req,res)=>{
  const expected=process.env.ADMIN_SETUP_TOKEN;
