@@ -26,6 +26,7 @@ async function migrate(){
  CREATE TABLE IF NOT EXISTS users(id BIGSERIAL PRIMARY KEY,full_name TEXT NOT NULL,email TEXT NOT NULL UNIQUE,phone TEXT NOT NULL DEFAULT '',password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'member' CHECK(role IN ('member','staff','admin')),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),is_active BOOLEAN NOT NULL DEFAULT TRUE);
  ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;
  ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
+ await pool.query("UPDATE users SET email='benjamin.brown@lafitness.ls' WHERE LOWER(full_name)='benjamin brown' AND LOWER(email)='enjamin.rown@lafitness.ls'");
  ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
  ALTER TABLE users ADD CONSTRAINT users_role_check CHECK(role IN ('member','staff','management','admin'));
  UPDATE users SET role='admin' WHERE LOWER(email)='admin@lafitness.ls';
@@ -145,7 +146,7 @@ app.post("/api/staff/members/:id/membership",auth,requireStaff,asyncRoute(async(
  }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
 }));
 app.post("/api/admin/employees",auth,requireManagement,asyncRoute(async(req,res)=>{
- const fullName=String(req.body.fullName||"").trim(),nameParts=fullName.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),email=nameParts.length>=2?cleanEmail(nameParts[0]+"."+nameParts.slice(1).join(".")+"@lafitness.ls"):"",phone=String(req.body.phone||"").trim(),password=String(req.body.password||""),role=req.body.role;
+ const fullName=String(req.body.fullName||"").trim(),nameParts=fullName.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),email=nameParts.length>=2?cleanEmail(nameParts[0]+"."+nameParts.slice(1).join(".")+"@lafitness.ls"):"",phone=String(req.body.phone||"").trim(),password=String(req.body.password||""),role=req.body.role;
  const allowedRoles=req.user.role==="admin"?["staff","management","admin"]:["staff","management"];
  if(fullName.length<3||fullName.length>120||!validEmail(email)||email.length>254||phone.length>40||password.length<12||password.length>128||!allowedRoles.includes(role))return res.status(400).json({error:"Vyplň platné údaje a oprávněnou roli. Management může zakládat zaměstnance a management, administrátory pouze administrátor."});
  const temporaryPassword=password;const hash=await passwordHash(temporaryPassword);try{const r=await pool.query("INSERT INTO users(full_name,email,phone,password_hash,role) VALUES($1,$2,$3,$4,$5) RETURNING id,full_name,email,phone,role",[fullName,email,phone,hash,role]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'employee_created',$2)",[req.user.id,r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0]),temporaryPassword})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Tento e-mail už existuje."});throw e}
