@@ -118,7 +118,7 @@ app.get("/api/admin/employees",auth,requireManagement,asyncRoute(async(req,res)=
 app.patch("/api/admin/employees/:id",auth,requireManagement,asyncRoute(async(req,res)=>{
  const id=Number(req.params.id),fullName=String(req.body.fullName||"").trim(),email=cleanEmail(req.body.email),phone=String(req.body.phone||"").trim(),role=req.body.role,active=req.body.isActive===true,password=String(req.body.password||"");
  if(!Number.isSafeInteger(id)||id<1||fullName.length<3||fullName.length>120||!validEmail(email)||email.length>254||phone.length>40||!["staff","management","admin"].includes(role)||(req.user.role!=="admin"&&role==="admin")||(password&&(password.length<12||password.length>128)))return res.status(400).json({error:"Zkontroluj údaje a oprávnění k nastavení role. Management nemůže spravovat administrátorské účty."});
- if(id===Number(req.user.id)&&(!active||role!=="admin"))return res.status(400).json({error:"Svůj vlastní administrátorský účet nemůžeš deaktivovat ani změnit na zaměstnance."});
+ if(id===Number(req.user.id)&&(!active||role!==req.user.role))return res.status(400).json({error:"Svůj vlastní účet nemůžeš deaktivovat ani změnit na jinou úroveň oprávnění."});
  const admins=await pool.query("SELECT COUNT(*)::int AS n FROM users WHERE role='admin' AND is_active=TRUE");
  const target=await pool.query("SELECT role,is_active FROM users WHERE id=$1 AND role IN ('staff','management','admin')",[id]);
  if(!target.rowCount)return res.status(404).json({error:"Zaměstnanecký účet nebyl nalezen."});
