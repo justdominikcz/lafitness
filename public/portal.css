@@ -26,3 +26,13 @@
 .staff-section{min-width:0}
 
 .employee-role.is-management{background:#a78bfa22;color:#d4c2ff}
+
+/* Main staff navigation menu */
+.staff-menu{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px;border:1px solid #ffffff20;background:linear-gradient(110deg,#ffffff0d,#ffffff05);border-radius:10px;width:100%;}
+.staff-menu-item{display:flex;align-items:center;gap:10px;border:1px solid transparent;background:transparent;color:#aab7d7;padding:12px 16px;border-radius:6px;font:800 12px "DM Sans",Arial;cursor:pointer;transition:background .15s,color .15s,border-color .15s;}
+.staff-menu-item span{font-size:9px;letter-spacing:.12em;color:#7181a7;}
+.staff-menu-item:hover{background:#ffffff0b;color:#fff;}
+.staff-menu-item.active{background:var(--pyellow);color:#071438;}
+.staff-menu-item.active span{color:#5d4900;}
+.staff-section{min-width:0;}
+@media(max-width:600px){.staff-menu{display:grid;grid-template-columns:1fr;}.staff-menu-item{width:100%;text-align:left;}}
