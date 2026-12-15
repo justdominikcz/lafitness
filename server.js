@@ -194,7 +194,7 @@ app.patch("/api/admin/employees/:id",auth,requireManagement,asyncRoute(async(req
  if(target.rows[0].role==="admin"&&target.rows[0].is_active&&(!active||role!=="admin")&&admins.rows[0].n<=1)return res.status(400).json({error:"Nelze odebrat nebo deaktivovat posledního aktivního administrátora."});
  try{
   let r;
-  if(password){const hash=await passwordHash(password);r=await pool.query("UPDATE users SET full_name=$1,email=$2,phone=$3,role=$4,is_active=$5,password_hash=$6 WHERE id=$7 RETURNING id,full_name,email,phone,role,is_active",[fullName,email,phone,role,active,hash]);}
+  if(password){const hash=await passwordHash(password);r=await pool.query("UPDATE users SET full_name=$1,email=$2,phone=$3,role=$4,is_active=$5,password_hash=$6,must_change_password=TRUE WHERE id=$7 RETURNING id,full_name,email,phone,role,is_active",[fullName,email,phone,role,active,hash,id]);}
   else r=await pool.query("UPDATE users SET full_name=$1,email=$2,phone=$3,role=$4,is_active=$5 WHERE id=$6 RETURNING id,full_name,email,phone,role,is_active",[fullName,email,phone,role,active,id]);
   await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'employee_updated',$2,$3)",[req.user.id,id,JSON.stringify({role,isActive:active,passwordChanged:Boolean(password)})]);
   if(!active)await pool.query("DELETE FROM sessions WHERE user_id=$1",[id]);
