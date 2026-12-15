@@ -45,6 +45,7 @@ async function auth(req,res,next){
  req.user=result.rows[0];req.sessionId=req.user.session_id;next();
 }
 const requireStaff=(req,res,next)=>["staff","management","admin"].includes(req.user.role)?next():res.status(403).json({error:"Tato část je pouze pro zaměstnance."});
+const requireManagement=(req,res,next)=>["management","admin"].includes(req.user.role)?next():res.status(403).json({error:"Tato sekce je dostupná pouze managementu a administrátorům."});
 const requireAdmin=(req,res,next)=>req.user.role==="admin"?next():res.status(403).json({error:"Tato akce je pouze pro administrátora."});
 const safeUser=u=>({id:u.id,fullName:u.full_name,email:u.email,username:u.username||null,phone:u.phone,role:u.role});
 app.use("/api",(req,res,next)=>{if(!pool)return res.status(503).json({error:"Portál čeká na nastavení DATABASE_URL v Renderu."});next()});
@@ -104,22 +105,24 @@ app.post("/api/staff/members/:id/membership",auth,requireStaff,asyncRoute(async(
  await client.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'membership_issued',$2,$3)",[req.user.id,userId,JSON.stringify({membershipId:m.rows[0].id})]);await client.query("COMMIT");res.status(201).json({membership:m.rows[0],message:"Permice byla vystavena."});
  }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
 }));
-app.post("/api/admin/employees",auth,requireAdmin,asyncRoute(async(req,res)=>{
+app.post("/api/admin/employees",auth,requireManagement,asyncRoute(async(req,res)=>{
  const fullName=String(req.body.fullName||"").trim(),email=cleanEmail(req.body.email),phone=String(req.body.phone||"").trim(),password=String(req.body.password||""),role=req.body.role;
- if(fullName.length<3||fullName.length>120||!validEmail(email)||email.length>254||phone.length>40||password.length<12||password.length>128||!["staff","management","admin"].includes(role))return res.status(400).json({error:"Vyplň platné údaje, heslo alespoň 12 znaků a jednu z povolených rolí."});
+ const allowedRoles=req.user.role==="admin"?["staff","management","admin"]:["staff","management"];
+ if(fullName.length<3||fullName.length>120||!validEmail(email)||email.length>254||phone.length>40||password.length<12||password.length>128||!allowedRoles.includes(role))return res.status(400).json({error:"Vyplň platné údaje a oprávněnou roli. Management může zakládat zaměstnance a management, administrátory pouze administrátor."});
  const hash=await passwordHash(password);try{const r=await pool.query("INSERT INTO users(full_name,email,phone,password_hash,role) VALUES($1,$2,$3,$4,$5) RETURNING id,full_name,email,phone,role",[fullName,email,phone,hash,role]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'employee_created',$2)",[req.user.id,r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0])})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Tento e-mail už existuje."});throw e}
 }));
-app.get("/api/admin/employees",auth,requireAdmin,asyncRoute(async(req,res)=>{
- const r=await pool.query("SELECT id,full_name,email,phone,role,is_active,created_at FROM users WHERE role IN ('staff','management','admin') ORDER BY CASE role WHEN 'admin' THEN 1 WHEN 'management' THEN 2 ELSE 3 END,full_name ASC");
+app.get("/api/admin/employees",auth,requireManagement,asyncRoute(async(req,res)=>{
+ const r=await pool.query("SELECT id,full_name,email,phone,role,is_active,created_at FROM users WHERE role IN ('staff','management','admin') AND ($1=TRUE OR role<>'admin') ORDER BY CASE role WHEN 'admin' THEN 1 WHEN 'management' THEN 2 ELSE 3 END,full_name ASC",[req.user.role==="admin"]);
  res.json({employees:r.rows});
 }));
-app.patch("/api/admin/employees/:id",auth,requireAdmin,asyncRoute(async(req,res)=>{
+app.patch("/api/admin/employees/:id",auth,requireManagement,asyncRoute(async(req,res)=>{
  const id=Number(req.params.id),fullName=String(req.body.fullName||"").trim(),email=cleanEmail(req.body.email),phone=String(req.body.phone||"").trim(),role=req.body.role,active=req.body.isActive===true,password=String(req.body.password||"");
- if(!Number.isSafeInteger(id)||id<1||fullName.length<3||fullName.length>120||!validEmail(email)||email.length>254||phone.length>40||!["staff","management","admin"].includes(role)|| (password&& (password.length<12||password.length>128)))return res.status(400).json({error:"Zkontroluj jméno, e-mail, telefon, roli a případné nové heslo (min. 12 znaků)."});
+ if(!Number.isSafeInteger(id)||id<1||fullName.length<3||fullName.length>120||!validEmail(email)||email.length>254||phone.length>40||!["staff","management","admin"].includes(role)||(req.user.role!=="admin"&&role==="admin")||(password&&(password.length<12||password.length>128)))return res.status(400).json({error:"Zkontroluj údaje a oprávnění k nastavení role. Management nemůže spravovat administrátorské účty."});
  if(id===Number(req.user.id)&&(!active||role!=="admin"))return res.status(400).json({error:"Svůj vlastní administrátorský účet nemůžeš deaktivovat ani změnit na zaměstnance."});
  const admins=await pool.query("SELECT COUNT(*)::int AS n FROM users WHERE role='admin' AND is_active=TRUE");
  const target=await pool.query("SELECT role,is_active FROM users WHERE id=$1 AND role IN ('staff','management','admin')",[id]);
  if(!target.rowCount)return res.status(404).json({error:"Zaměstnanecký účet nebyl nalezen."});
+ if(req.user.role!=="admin"&&target.rows[0].role==="admin")return res.status(403).json({error:"Administrátorské účty může spravovat pouze administrátor."});
  if(target.rows[0].role==="admin"&&target.rows[0].is_active&&(!active||role!=="admin")&&admins.rows[0].n<=1)return res.status(400).json({error:"Nelze odebrat nebo deaktivovat posledního aktivního administrátora."});
  try{
   let r;
