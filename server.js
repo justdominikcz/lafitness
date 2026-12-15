@@ -53,7 +53,7 @@ const safeUser=u=>({id:u.id,fullName:u.full_name,email:u.email,username:u.userna
 app.use("/api",(req,res,next)=>{if(!pool)return res.status(503).json({error:"Portál čeká na nastavení DATABASE_URL v Renderu."});next()});
 app.get("/healthz",asyncRoute(async(req,res)=>{if(pool)await pool.query("SELECT 1");res.json({ok:true,databaseConfigured})}));
 app.post("/api/register",asyncRoute(async(req,res)=>{
- const fullName=String(req.body.fullName||"").trim(),email=cleanEmail(req.body.email),phone=String(req.body.phone||"").trim(),password=String(req.body.password||"");
+ const fullName=String(req.body.fullName||"").trim(),nameParts=fullName.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),email=cleanEmail(req.body.email),phone=String(req.body.phone||"").trim(),password=String(req.body.password||"");
  if(fullName.length<3||fullName.length>120||nameParts.length<2||!validEmail(email)||email.length>254||password.length<10||password.length>128||phone.length>40)return res.status(400).json({error:"Vyplň jméno, platný e-mail a heslo o délce alespoň 10 znaků."});
  const hash=await passwordHash(password);
  try{const r=await pool.query("INSERT INTO users(full_name,email,phone,password_hash) VALUES($1,$2,$3,$4) RETURNING id,full_name,email,phone,role",[fullName,email,phone,hash]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'member_registered',$1)",[r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0]),message:"Registrace proběhla. Členství zatím není aktivní; permici ti vystaví zaměstnanec na místě."})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Účet s tímto e-mailem už existuje."});throw e}
