@@ -7,7 +7,7 @@ const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s
 $(".staff-section-tabs").addEventListener("click",e=>{const b=e.target.closest("[data-staff-section]");if(b)switchStaffSection(b.dataset.staffSection)});
 async function staffDashboard(data){
  hideViews();$("#staffView").classList.remove("hidden");
- $("#staffIdentity").textContent=data.user.fullName+" · "+(data.user.role==="admin"?"Administrátor":"Zaměstnanec");
+ $("#staffIdentity").textContent=data.user.fullName+" · "+(data.user.role==="admin"?"Administrátor – Správce celého systému":data.user.role==="management"?"Management LA Fitness":"Zaměstnanec LA Fitness");
  switchStaffSection("members");
  await loadMembers();
  if(data.user.role==="admin"){
@@ -35,7 +35,7 @@ async function loadEmployees(){
  box.innerHTML=filtered.map(x=>`<article class="employee-row">
   <div class="employee-avatar">${escapeHtml((x.full_name||"?").trim().charAt(0).toUpperCase())}</div>
   <div class="employee-main"><strong>${escapeHtml(x.full_name)}</strong><small>${escapeHtml(x.email)}${x.phone?" · "+escapeHtml(x.phone):""}</small></div>
-  <span class="employee-role ${x.role==="admin"?"is-admin":"is-staff"}">${x.role==="admin"?"Administrátor":"Zaměstnanec"}</span>
+  <span class="employee-role ${x.role==="admin"?"is-admin":x.role==="management"?"is-management":"is-staff"}">${x.role==="admin"?"Administrátor":x.role==="management"?"Management":"Zaměstnanec"}</span>
   <span class="employee-status ${x.is_active?"is-active":"is-inactive"}">${x.is_active?"Aktivní":"Deaktivovaný"}</span>
   <button type="button" class="employee-edit-btn" data-edit-employee="${x.id}">Upravit</button>
  </article>`).join("");
