@@ -85,8 +85,17 @@ async function loadEmployees(){
   <span class="employee-role ${x.role==="admin"?"is-admin":x.role==="management"?"is-management":"is-staff"}">${x.role==="admin"?"Administrátor":x.role==="management"?"Management":"Zaměstnanec"}</span>
   <span class="employee-status ${x.is_active?"is-active":"is-inactive"}">${x.is_active?"Aktivní":"Deaktivovaný"}</span>
   <button type="button" class="employee-edit-btn" data-edit-employee="${x.id}">Upravit</button>
+  ${!x.is_active?'<button type="button" class="employee-delete-btn" data-delete-employee="'+x.id+'">Smazat účet</button>':""}
  </article>`).join("");
  box.querySelectorAll("[data-edit-employee]").forEach(b=>b.addEventListener("click",()=>openEmployeeEdit(employees.find(x=>Number(x.id)===Number(b.dataset.editEmployee)))));
+ box.querySelectorAll("[data-delete-employee]").forEach(b=>b.addEventListener("click",async()=>{
+  const employee=employees.find(x=>Number(x.id)===Number(b.dataset.deleteEmployee));
+  if(!employee||employee.is_active)return;
+  if(!confirm("Opravdu trvale smazat deaktivovaný účet "+employee.full_name+"? Tuto akci nelze vrátit."))return;
+  b.disabled=true;
+  try{const result=await api("/api/admin/employees/"+employee.id,{method:"DELETE"});showMessage("#globalMessage",result.message);await loadEmployees()}
+  catch(err){showMessage("#globalMessage",err.message,true);b.disabled=false}
+ }));
 }
 function openEmployeeEdit(x){
  if(!x)return;
