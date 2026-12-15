@@ -58,8 +58,9 @@ app.post("/api/register",asyncRoute(async(req,res)=>{
 }));
 app.post("/api/login",asyncRoute(async(req,res)=>{
  const identifier=String(req.body.identifier||req.body.email||"").trim().toLowerCase(),password=String(req.body.password||"");
- const r=await pool.query("SELECT * FROM users WHERE (LOWER(email)=$1 OR LOWER(username)=$1) AND is_active=TRUE LIMIT 1",[identifier]);
+ const r=await pool.query("SELECT * FROM users WHERE LOWER(email)=$1 OR LOWER(username)=$1 LIMIT 1",[identifier]);
  if(!r.rowCount||!(await passwordVerify(password,r.rows[0].password_hash)))return res.status(401).json({error:"Nesprávný e-mail nebo heslo."});
+ if(!r.rows[0].is_active)return res.status(403).json({error:"Váš účet je deaktivovaný. Přihlášení není možné. Kontaktujte recepci nebo vedení LA Fitness."});
  const token=randomToken();await pool.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')",[r.rows[0].id,hashToken(token)]);
  res.setHeader("Set-Cookie",`laf_session=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_DAYS*86400}`);
  await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'login')",[r.rows[0].id]);res.json({user:safeUser(r.rows[0])});
@@ -109,8 +110,9 @@ app.delete("/api/staff/members/:id",auth,requireManagement,asyncRoute(async(req,
  const client=await pool.connect();
  try{
   await client.query("BEGIN");
-  const user=await client.query("SELECT id,full_name,email FROM users WHERE id=$1 AND role='member' FOR UPDATE",[id]);
+  const user=await client.query("SELECT id,full_name,email,is_active FROM users WHERE id=$1 AND role='member' FOR UPDATE",[id]);
   if(!user.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"Členský účet nebyl nalezen."});}
+  if(user.rows[0].is_active){await client.query("ROLLBACK");return res.status(409).json({error:"Před smazáním je nutné členský účet nejprve deaktivovat."});}
   const memberships=await client.query("SELECT id FROM memberships WHERE user_id=$1",[id]);
   if(memberships.rowCount){
    await client.query("DELETE FROM membership_events WHERE user_id=$1",[id]);
