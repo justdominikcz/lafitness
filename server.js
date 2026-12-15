@@ -6,7 +6,7 @@ const {promisify}=require("util");
 const {Pool}=require("pg");
 const scrypt=promisify(crypto.scrypt);
 const app=express();
-const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?.includes("render.com")?{rejectUnauthorized:false}:undefined});
+const databaseConfigured=Boolean(process.env.DATABASE_URL);const pool=databaseConfigured?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?.includes("render.com")?{rejectUnauthorized:false}:undefined}):null;
 const PORT=process.env.PORT||3000;
 const SESSION_DAYS=7;
 app.disable("x-powered-by");
@@ -42,7 +42,7 @@ async function auth(req,res,next){
 const requireStaff=(req,res,next)=>["staff","admin"].includes(req.user.role)?next():res.status(403).json({error:"Tato část je pouze pro zaměstnance."});
 const requireAdmin=(req,res,next)=>req.user.role==="admin"?next():res.status(403).json({error:"Tato akce je pouze pro administrátora."});
 const safeUser=u=>({id:u.id,fullName:u.full_name,email:u.email,phone:u.phone,role:u.role});
-app.get("/healthz",asyncRoute(async(req,res)=>{await pool.query("SELECT 1");res.json({ok:true})}));
+app.use("/api",(req,res,next)=>{if(!pool)return res.status(503).json({error:"Portál čeká na nastavení DATABASE_URL v Renderu."});next()});\napp.get("/healthz",asyncRoute(async(req,res)=>{if(pool)await pool.query("SELECT 1");res.json({ok:true,databaseConfigured})}));
 app.post("/api/register",asyncRoute(async(req,res)=>{
  const fullName=String(req.body.fullName||"").trim(),email=cleanEmail(req.body.email),phone=String(req.body.phone||"").trim(),password=String(req.body.password||"");
  if(fullName.length<3||fullName.length>120||!validEmail(email)||email.length>254||password.length<10||password.length>128||phone.length>40)return res.status(400).json({error:"Vyplň jméno, platný e-mail a heslo o délce alespoň 10 znaků."});
@@ -103,4 +103,4 @@ app.get("/portal",(req,res)=>res.sendFile(path.join(__dirname,"public","portal.h
 app.get("/kontakty",(req,res)=>res.sendFile(path.join(__dirname,"public","kontakty.html")));
 app.get("/o-kancelari",(req,res)=>res.sendFile(path.join(__dirname,"public","o-kancelari.html")));
 app.use((err,req,res,next)=>{console.error(err);res.status(500).json({error:"Něco se pokazilo. Zkus to prosím znovu."})});
-migrate().then(()=>app.listen(PORT,()=>console.log("LA Fitness server listening on "+PORT))).catch(e=>{console.error("Database startup failed:",e);process.exit(1)});
+(pool?migrate():Promise.resolve()).then(()=>app.listen(PORT,()=>console.log("LA Fitness server listening on "+PORT))).catch(e=>{console.error("Database startup failed:",e);process.exit(1)});
