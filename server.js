@@ -130,7 +130,7 @@ app.patch("/api/admin/employees/:id",auth,requireAdmin,asyncRoute(async(req,res)
  }catch(e){if(e.code==="23505")return res.status(409).json({error:"Tento e-mail už používá jiný účet."});throw e}
 }));
 app.get("/api/admin/summary",auth,requireAdmin,asyncRoute(async(req,res)=>{
- const r=await pool.query("SELECT COUNT(*) FILTER(WHERE role='member')::int AS members,COUNT(*) FILTER(WHERE role IN ('staff','admin'))::int AS employees,COUNT(*) FILTER(WHERE role='member' AND id IN(SELECT user_id FROM memberships WHERE status='active' AND starts_on<=CURRENT_DATE AND ends_on>=CURRENT_DATE))::int AS active_members FROM users WHERE is_active=TRUE");
+ const r=await pool.query("SELECT COUNT(*) FILTER(WHERE role='member')::int AS members,COUNT(*) FILTER(WHERE role IN ('staff','management','admin'))::int AS employees,COUNT(*) FILTER(WHERE role='member' AND id IN(SELECT user_id FROM memberships WHERE status='active' AND starts_on<=CURRENT_DATE AND ends_on>=CURRENT_DATE))::int AS active_members FROM users WHERE is_active=TRUE");
  res.json(r.rows[0]);
 }));
 app.use(express.static(path.join(__dirname,"public"),{extensions:["html"]}));
