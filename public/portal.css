@@ -24,3 +24,5 @@
 .staff-section-tab{border:0;background:transparent;color:#aab7d7;padding:11px 18px;border-radius:5px;font:800 12px "DM Sans",Arial;cursor:pointer}
 .staff-section-tab.active{background:var(--pyellow);color:#071438}
 .staff-section{min-width:0}
+
+.employee-role.is-management{background:#a78bfa22;color:#d4c2ff}
