@@ -49,3 +49,6 @@
 .la-page .staff-tools{margin:16px 0}.la-page .issue-panel{background:#ffffff08}.la-page .member-row,.la-page .employee-row{background:#ffffff08}
 @media(max-width:850px){.la-workspace{grid-template-columns:1fr}.la-sidebar{position:relative;height:auto;padding:12px}.la-brand{padding-bottom:10px}.la-nav-label,.la-sidebar-footer{display:none}.la-nav{display:flex;overflow-x:auto}.la-nav button{white-space:nowrap;flex:0 0 auto}.la-content{padding:24px 16px}}
 @media(max-width:520px){.la-welcome{align-items:flex-start;flex-direction:column}.la-topbar{padding:10px 14px}.la-topbar>div{gap:8px}}
+
+/* Keep login and signed-in workspace mutually exclusive */
+.portal-heading.hidden,#authView.hidden,#memberView.hidden,#staffView.hidden{display:none!important}
