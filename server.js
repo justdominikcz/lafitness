@@ -66,15 +66,24 @@ app.get("/api/me",auth,asyncRoute(async(req,res)=>{
  const m=await pool.query("SELECT id,member_number,plan_name,starts_on,ends_on,status,payment_amount,payment_method,payment_status FROM memberships WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1",[req.user.id]);
  res.json({user,membership:m.rows[0]||null});
 }));
-app.post("/api/bootstrap-admin",asyncRoute(async(req,res)=>{
- const setup=process.env.STAFF_SETUP_KEY;
- if(!setup||!req.get("x-setup-key")||!crypto.timingSafeEqual(Buffer.from(String(req.get("x-setup-key"))),Buffer.from(setup)))return res.status(403).json({error:"Zřízení administrátora není povoleno. Zkontroluj STAFF_SETUP_KEY."});
+app.get("/_admin-setup/:token",(req,res)=>{
+ const expected=process.env.ADMIN_SETUP_TOKEN;
+ if(!expected||!crypto.timingSafeEqual(Buffer.from(String(req.params.token)),Buffer.from(expected)))return res.status(404).send("Stránka nebyla nalezena.");
+ res.type("html").send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LA Fitness – nastavení administrátora</title><body style="font:16px system-ui;background:#06102b;color:#fff;max-width:620px;margin:12vh auto;padding:24px"><h1>Vytvoření administrátorského účtu</h1><p>Tímto jednorázovým krokem vznikne účet admin@lafitness.ls s uživatelským jménem admin. Heslo vygeneruje server a zobrazí ho pouze jednou.</p><button id="go" style="padding:14px 22px;background:#ffc400;border:0;border-radius:8px;font-weight:700;cursor:pointer">Vytvořit administrátorský účet</button><pre id="result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><script>document.getElementById("go").onclick=async()=>{const b=document.getElementById("go");b.disabled=true;const r=await fetch(location.pathname,{method:"POST"});const d=await r.json();document.getElementById("result").textContent=r.ok?"Účet vytvořen.\\nUživatelské jméno: "+d.username+"\\nE-mail: "+d.email+"\\nHeslo: "+d.password+"\\n\\nUlož si heslo nyní; znovu se nezobrazí.":(d.error||"Nastala chyba.");};</script></body>');
+});
+app.post("/_admin-setup/:token",asyncRoute(async(req,res)=>{
+ const expected=process.env.ADMIN_SETUP_TOKEN,provided=String(req.params.token||"");
+ if(!expected||provided.length!==expected.length||!crypto.timingSafeEqual(Buffer.from(provided),Buffer.from(expected)))return res.status(404).json({error:"Stránka nebyla nalezena."});
  const count=await pool.query("SELECT COUNT(*)::int AS n FROM users WHERE role='admin'");
- if(count.rows[0].n>0)return res.status(409).json({error:"První administrátor už byl vytvořen."});
- const fullName=String(req.body.fullName||"").trim(),email=cleanEmail(req.body.email),username=String(req.body.username||"admin").trim().toLowerCase(),password=String(req.body.password||"");
- if(fullName.length<3||!validEmail(email)||! /^[a-z0-9._-]{3,30}$/.test(username)||password.length<12)return res.status(400).json({error:"Vyplň jméno, e-mail a heslo o délce alespoň 12 znaků."});
+ if(count.rows[0].n>0)return res.status(409).json({error:"Administrátorský účet již existuje. Jednorázové nastavení je uzavřeno."});
+ const password=crypto.randomBytes(18).toString("base64url")+"aA7!";
  const hash=await passwordHash(password);
- try{const r=await pool.query("INSERT INTO users(full_name,email,username,password_hash,role) VALUES($1,$2,$3,$4,'admin') RETURNING id,full_name,email,username,phone,role",[fullName,email,username,hash]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'admin_bootstrapped',$1)",[r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0]),message:"Administrátor vytvořen. Odeber nebo změň STAFF_SETUP_KEY v nastavení služby."})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Tento e-mail už existuje."});throw e}
+ try{
+  const r=await pool.query("INSERT INTO users(full_name,email,username,password_hash,role) VALUES($1,$2,$3,$4,'admin') RETURNING id,full_name,email,username,phone,role",["LA Fitness Administrator","admin@lafitness.ls","admin",hash]);
+  await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'admin_bootstrapped',$1)",[r.rows[0].id]);
+  res.setHeader("Cache-Control","no-store");
+  res.status(201).json({username:"admin",email:"admin@lafitness.ls",password});
+ }catch(e){if(e.code==="23505")return res.status(409).json({error:"Účet admin@lafitness.ls nebo uživatelské jméno admin již existuje."});throw e}
 }));
 app.get("/api/staff/members",auth,requireStaff,asyncRoute(async(req,res)=>{
  const q=String(req.query.q||"").trim().slice(0,100);
