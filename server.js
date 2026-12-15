@@ -37,7 +37,7 @@ async function migrate(){
 async function auth(req,res,next){
  const token=req.cookies?.laf_session || (req.get("cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("laf_session="))?.slice("laf_session=".length);
  if(!token)return res.status(401).json({error:"Přihlas se prosím."});
- const result=await pool.query("SELECT u.id,u.full_name,u.email,u.phone,u.role,u.is_active,s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW() AND u.is_active=TRUE",[hashToken(decodeURIComponent(token))]);
+ const result=await pool.query("SELECT u.id,u.full_name,u.email,u.username,u.phone,u.role,u.is_active,s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW() AND u.is_active=TRUE",[hashToken(decodeURIComponent(token))]);
  if(!result.rowCount)return res.status(401).json({error:"Relace vypršela. Přihlas se znovu."});
  req.user=result.rows[0];req.sessionId=req.user.session_id;next();
 }
