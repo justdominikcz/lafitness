@@ -21,7 +21,7 @@ $("#memberResults").addEventListener("click",async event=>{
   if(!confirm("Opravdu trvale smazat členský účet "+del.dataset.name+"? Smazání nelze vrátit a odstraní se i historie členství."))return;
   del.disabled=true;
   try{const result=await api("/api/staff/members/"+del.dataset.accountDelete,{method:"DELETE"});showMessage("#globalMessage",result.message);await loadMembers()}
-  catch(err){showMessage("#globalMessage",err.message,true);del.disabled=false}
+  catch(err){showMessage("#globalMessage","Účet se nepodařilo smazat: "+err.message,true);del.disabled=false}
   return;
  }
  if(issue){
