@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s
  const data=await api("/api/staff/members?q="+encodeURIComponent(q));
  const box=$("#memberResults");
  if(!data.members.length){box.innerHTML="<p class='form-note'>Žádní členové nenalezeni.</p>";return}
- box.innerHTML=data.members.map(m=>`<article class="member-row"><div><strong>${escapeHtml(m.full_name)}</strong><small>Karta: ${escapeHtml(m.card_number||"—")} · ${escapeHtml(m.email)} · Permice: ${m.memberships_issued} · Vstupy: ${m.visits} · Útrata: ${Number(m.total_spent||0).toLocaleString("cs-CZ")} Kč · <b class="${m.is_active?"account-active":"account-inactive"}">${m.is_active?"Aktivní účet":"ÚČET DEAKTIVOVÁN"}</b></small></div><div class="member-actions"><button data-checkin="${m.id}" data-name="${escapeHtml(m.full_name)}">Zaznamenat vstup</button><button data-member="${m.id}" data-name="${escapeHtml(m.full_name)}" data-email="${escapeHtml(m.email)}">Vystavit permici</button><button class="account-toggle" data-account-toggle="${m.id}" data-active="${m.is_active}" data-name="${escapeHtml(m.full_name)}">${m.is_active?"Deaktivovat účet":"Aktivovat účet"}</button>${!m.is_active&&["management","admin"].includes(currentUser?.role)?`<button class="account-delete" data-account-delete="${m.id}" data-name="${escapeHtml(m.full_name)}">Smazat účet</button>`:""}</div></article>`).join("");
+ box.innerHTML=data.members.map(m=>`<article class="member-row"><div><strong>${escapeHtml(m.full_name)}</strong><small>Karta: ${escapeHtml(m.card_number||"—")} · ${escapeHtml(m.email)} · Permice: ${m.memberships_issued} · Vstupy: ${m.visits} · Útrata: ${Number(m.total_spent||0).toLocaleString("cs-CZ")} Kč · <b class="${m.is_active?"account-active":"account-inactive"}">${m.is_active?"Aktivní účet":"ÚČET DEAKTIVOVÁN"}</b></small></div><div class="member-actions"><button data-checkin="${m.id}" data-name="${escapeHtml(m.full_name)}">Zaznamenat vstup</button><button data-member="${m.id}" data-name="${escapeHtml(m.full_name)}" data-email="${escapeHtml(m.email)}" data-card="${escapeHtml(m.card_number||"")}">Vystavit permici</button><button class="account-toggle" data-account-toggle="${m.id}" data-active="${m.is_active}" data-name="${escapeHtml(m.full_name)}">${m.is_active?"Deaktivovat účet":"Aktivovat účet"}</button>${!m.is_active&&["management","admin"].includes(currentUser?.role)?`<button class="account-delete" data-account-delete="${m.id}" data-name="${escapeHtml(m.full_name)}">Smazat účet</button>`:""}</div></article>`).join("");
 }
 $("#memberResults").addEventListener("click",async event=>{
  const checkin=event.target.closest("[data-checkin]");
@@ -29,7 +29,7 @@ $("#memberResults").addEventListener("click",async event=>{
  if(issue){
   selectedMember=Number(issue.dataset.member);
   $("#selectedMember").textContent=issue.dataset.name+" · "+issue.dataset.email;
-  $("#issueMemberNumber").value="LA-"+String(selectedMember).padStart(6,"0");
+  $("#issueMemberNumber").value=issue.dataset.card||"";
   $("#issuePanel").classList.remove("hidden");
   $("#issuePanel").scrollIntoView({behavior:"smooth",block:"start"});
  }
