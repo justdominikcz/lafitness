@@ -6,27 +6,30 @@ const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s
  $("#issuePanel").classList.add("hidden");
 }
 $("#staffSectionTabs").addEventListener("click",e=>{const b=e.target.closest("[data-staff-section]");if(b&&!b.classList.contains("hidden"))switchStaffSection(b.dataset.staffSection)});
+function showStaffPage(name){const pages={home:"#staffHome",members:"#staffMembersPage",cash:"#staffCashPage",management:"#staffManagementPage"};Object.entries(pages).forEach(([key,selector])=>$(selector).classList.toggle("hidden",key!==name));$$(".la-nav [data-page]").forEach(button=>button.classList.toggle("active",button.dataset.page===name));if(name==="members")$("#issuePanel").classList.add("hidden");}
+$(".la-nav").addEventListener("click",event=>{const button=event.target.closest("[data-page]");if(!button||button.classList.contains("hidden"))return;showStaffPage(button.dataset.page);});
+$$("[data-open-page]").forEach(button=>button.addEventListener("click",()=>showStaffPage(button.dataset.openPage)));
+function updateStaffDate(){const now=new Date();$("#staffDateTime").textContent=now.toLocaleString("cs-CZ",{weekday:"long",day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"});$("#staffToday").textContent=now.toLocaleDateString("cs-CZ",{weekday:"long",day:"numeric",month:"long",year:"numeric"});}
+updateStaffDate();setInterval(updateStaffDate,60000);
 async function staffDashboard(data){
  hideViews();$("#staffView").classList.remove("hidden");
  const canManage=["management","admin"].includes(data.user.role);
- $("#staffIdentity").textContent=data.user.fullName+" · "+(data.user.role==="admin"?"Administrátor – Správce celého systému":data.user.role==="management"?"Management LA Fitness":"Zaměstnanec LA Fitness");
+ $("#staffIdentity").textContent=data.user.fullName+" · "+(data.user.role==="admin"?"Administrátor":data.user.role==="management"?"Management":"Zaměstnanec");
+ $("#staffWelcome").textContent="Dobrý den, "+data.user.fullName+"!";
+ $("#managementNav").classList.toggle("hidden",!canManage);
  $("#adminSummary").classList.toggle("hidden",data.user.role!=="admin");
- $("#staffSectionTabs").classList.toggle("hidden",!canManage);
- $("#staffSectionTabs").querySelector('[data-staff-section="employees"]').classList.toggle("hidden",!canManage);
- switchStaffSection("members");
+ showStaffPage("home");
  await loadMembers();
  if(data.user.role==="admin"){
   const s=await api("/api/admin/summary");
   $("#adminSummary").innerHTML=[["members","Registrovaní členové"],["active_members","Aktivní permice"],["employees","Zaměstnanci"]].map(([k,l])=>`<div class="summary-item"><strong>${s[k]}</strong><span>${l}</span></div>`).join("");
  }
  if(canManage){
-  document.querySelectorAll('#employeeForm select[name="role"],#employeeEditForm select[name="role"]').forEach(select=>{
-   const adminOption=select.querySelector('option[value="admin"]');
-   if(adminOption)adminOption.hidden=data.user.role!=="admin";
-  });
+  document.querySelectorAll('#employeeForm select[name="role"],#employeeEditForm select[name="role"]').forEach(select=>{const option=select.querySelector('option[value="admin"]');if(option)option.hidden=data.user.role!=="admin";});
   await loadEmployees();
  }
-}async function enter(data){currentUser=data.user;if(data.user.role==="member"){const me=await api("/api/me");memberDashboard(me)}else await staffDashboard(data)}async function restore(){hideViews();try{const data=await api("/api/me");await enter(data)}catch{hideViews();$("#authView").classList.remove("hidden")}}$("#loginForm").addEventListener("submit",async e=>{e.preventDefault();try{const d=await api("/api/login",{method:"POST",body:JSON.stringify(formData(e.target))});await enter(d)}catch(err){showMessage("#authMessage",err.message,true)}});$("#registerForm").addEventListener("submit",async e=>{e.preventDefault();try{const d=await api("/api/register",{method:"POST",body:JSON.stringify(formData(e.target))});showMessage("#authMessage",d.message);e.target.reset();switchTab("login")}catch(err){showMessage("#authMessage",err.message,true)}});$$(".logout-btn").forEach(b=>b.addEventListener("click",async()=>{try{await api("/api/logout",{method:"POST"})}catch{}location.reload()}));$("#searchMembers").addEventListener("click",()=>loadMembers().catch(e=>showMessage("#globalMessage",e.message,true)));$("#memberSearch").addEventListener("keydown",e=>{if(e.key==="Enter")loadMembers().catch(err=>showMessage("#globalMessage",err.message,true))});$("#issueForm").addEventListener("submit",async e=>{e.preventDefault();if(!selectedMember)return;try{const d=await api("/api/staff/members/"+selectedMember+"/membership",{method:"POST",body:JSON.stringify(formData(e.target))});showMessage("#globalMessage",d.message);$("#issuePanel").classList.add("hidden");await loadMembers()}catch(err){showMessage("#globalMessage",err.message,true)}});$("#employeeForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/admin/employees",{method:"POST",body:JSON.stringify(formData(e.target))});showMessage("#globalMessage","Zaměstnanecký účet byl vytvořen.");e.target.reset();await loadEmployees()}catch(err){showMessage("#globalMessage",err.message,true)}});
+}
+async function enter(data){currentUser=data.user;if(data.user.role==="member"){const me=await api("/api/me");memberDashboard(me)}else await staffDashboard(data)}async function restore(){hideViews();try{const data=await api("/api/me");await enter(data)}catch{hideViews();$("#authView").classList.remove("hidden")}}$("#loginForm").addEventListener("submit",async e=>{e.preventDefault();try{const d=await api("/api/login",{method:"POST",body:JSON.stringify(formData(e.target))});await enter(d)}catch(err){showMessage("#authMessage",err.message,true)}});$("#registerForm").addEventListener("submit",async e=>{e.preventDefault();try{const d=await api("/api/register",{method:"POST",body:JSON.stringify(formData(e.target))});showMessage("#authMessage",d.message);e.target.reset();switchTab("login")}catch(err){showMessage("#authMessage",err.message,true)}});$$(".logout-btn").forEach(b=>b.addEventListener("click",async()=>{try{await api("/api/logout",{method:"POST"})}catch{}location.reload()}));$("#searchMembers").addEventListener("click",()=>loadMembers().catch(e=>showMessage("#globalMessage",e.message,true)));$("#memberSearch").addEventListener("keydown",e=>{if(e.key==="Enter")loadMembers().catch(err=>showMessage("#globalMessage",err.message,true))});$("#issueForm").addEventListener("submit",async e=>{e.preventDefault();if(!selectedMember)return;try{const d=await api("/api/staff/members/"+selectedMember+"/membership",{method:"POST",body:JSON.stringify(formData(e.target))});showMessage("#globalMessage",d.message);$("#issuePanel").classList.add("hidden");await loadMembers()}catch(err){showMessage("#globalMessage",err.message,true)}});$("#employeeForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/admin/employees",{method:"POST",body:JSON.stringify(formData(e.target))});showMessage("#globalMessage","Zaměstnanecký účet byl vytvořen.");e.target.reset();await loadEmployees()}catch(err){showMessage("#globalMessage",err.message,true)}});
 async function loadEmployees(){
  const data=await api("/api/admin/employees");
  const box=$("#employeeResults");
