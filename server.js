@@ -113,16 +113,13 @@ app.delete("/api/staff/members/:id",auth,requireManagement,asyncRoute(async(req,
   const user=await client.query("SELECT id,full_name,email,is_active FROM users WHERE id=$1 AND role='member' FOR UPDATE",[id]);
   if(!user.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"Členský účet nebyl nalezen."});}
   if(user.rows[0].is_active){await client.query("ROLLBACK");return res.status(409).json({error:"Před smazáním je nutné členský účet nejprve deaktivovat."});}
-  const memberships=await client.query("SELECT id FROM memberships WHERE user_id=$1",[id]);
-  if(memberships.rowCount){
-   await client.query("DELETE FROM membership_events WHERE user_id=$1",[id]);
-   await client.query("DELETE FROM membership_events WHERE membership_id IN (SELECT id FROM memberships WHERE user_id=$1)",[id]);
-   await client.query("DELETE FROM memberships WHERE user_id=$1",[id]);
-  }
+  await client.query("DELETE FROM membership_events WHERE user_id=$1 OR actor_id=$1 OR membership_id IN (SELECT id FROM memberships WHERE user_id=$1)",[id]);
+  await client.query("UPDATE audit_log SET actor_id=NULL,target_user_id=NULL,details=details||$1::jsonb WHERE actor_id=$2 OR target_user_id=$2",[JSON.stringify({deletedAccountId:id,deletedEmail:user.rows[0].email}),id]);
+  await client.query("UPDATE memberships SET created_by=NULL WHERE created_by=$1",[id]);
+  await client.query("DELETE FROM memberships WHERE user_id=$1",[id]);
   await client.query("DELETE FROM sessions WHERE user_id=$1",[id]);
-  await client.query("UPDATE audit_log SET target_user_id=NULL,details=details||$1::jsonb WHERE target_user_id=$2", [JSON.stringify({deletedAccountId:id,deletedEmail:user.rows[0].email}),id]);
-  await client.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'member_deleted',NULL,$2)",[req.user.id,JSON.stringify({deletedAccountId:id,fullName:user.rows[0].full_name,email:user.rows[0].email})]);
   await client.query("DELETE FROM users WHERE id=$1",[id]);
+  await client.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'member_deleted',NULL,$2)",[req.user.id,JSON.stringify({deletedAccountId:id,fullName:user.rows[0].full_name,email:user.rows[0].email})]);
   await client.query("COMMIT");
   res.json({message:"Členský účet byl trvale smazán."});
  }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
