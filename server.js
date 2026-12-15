@@ -1,0 +1,106 @@
+"use strict";
+const express=require("express");
+const path=require("path");
+const crypto=require("crypto");
+const {promisify}=require("util");
+const {Pool}=require("pg");
+const scrypt=promisify(crypto.scrypt);
+const app=express();
+const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?.includes("render.com")?{rejectUnauthorized:false}:undefined});
+const PORT=process.env.PORT||3000;
+const SESSION_DAYS=7;
+app.disable("x-powered-by");
+app.set("trust proxy",1);
+app.use(express.json({limit:"20kb"}));
+app.use((req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method)){const origin=req.get("origin");if(origin){try{if(new URL(origin).host!==req.get("host"))return res.status(403).json({error:"Neplatný původ požadavku."})}catch{return res.status(403).json({error:"Neplatný požadavek."})}}}next()});
+const asyncRoute=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
+const randomToken=()=>crypto.randomBytes(32).toString("base64url");
+const hashToken=value=>crypto.createHash("sha256").update(value).digest("hex");
+const cleanEmail=value=>String(value||"").trim().toLowerCase();
+const validEmail=value=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+const cookieOptions={httpOnly:true,secure:true,sameSite:"strict",path:"/",maxAge:SESSION_DAYS*86400000};
+async function passwordHash(password){const salt=crypto.randomBytes(16);const key=await scrypt(password,salt,64);return salt.toString("hex")+":"+Buffer.from(key).toString("hex")}
+async function passwordVerify(password,stored){try{const [saltHex,keyHex]=stored.split(":");const key=await scrypt(password,Buffer.from(saltHex,"hex"),64);return crypto.timingSafeEqual(Buffer.from(keyHex,"hex"),Buffer.from(key))}catch{return false}}
+async function migrate(){
+ await pool.query(`
+ CREATE TABLE IF NOT EXISTS users(id BIGSERIAL PRIMARY KEY,full_name TEXT NOT NULL,email TEXT NOT NULL UNIQUE,phone TEXT NOT NULL DEFAULT '',password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'member' CHECK(role IN ('member','staff','admin')),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),is_active BOOLEAN NOT NULL DEFAULT TRUE);
+ CREATE TABLE IF NOT EXISTS sessions(id BIGSERIAL PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,token_hash TEXT NOT NULL UNIQUE,expires_at TIMESTAMPTZ NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+ CREATE INDEX IF NOT EXISTS sessions_token_idx ON sessions(token_hash);
+ CREATE TABLE IF NOT EXISTS memberships(id BIGSERIAL PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id),member_number TEXT NOT NULL UNIQUE,plan_name TEXT NOT NULL,starts_on DATE NOT NULL,ends_on DATE NOT NULL,status TEXT NOT NULL CHECK(status IN ('active','inactive','expired','cancelled')),payment_amount NUMERIC(10,2) NOT NULL DEFAULT 0,payment_method TEXT NOT NULL DEFAULT 'other',payment_status TEXT NOT NULL DEFAULT 'recorded',created_by BIGINT REFERENCES users(id),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+ CREATE INDEX IF NOT EXISTS memberships_user_idx ON memberships(user_id,created_at DESC);
+ CREATE TABLE IF NOT EXISTS membership_events(id BIGSERIAL PRIMARY KEY,membership_id BIGINT NOT NULL REFERENCES memberships(id),user_id BIGINT NOT NULL REFERENCES users(id),actor_id BIGINT NOT NULL REFERENCES users(id),event_type TEXT NOT NULL,details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+ CREATE TABLE IF NOT EXISTS audit_log(id BIGSERIAL PRIMARY KEY,actor_id BIGINT REFERENCES users(id),action TEXT NOT NULL,target_user_id BIGINT REFERENCES users(id),details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+ `);
+}
+async function auth(req,res,next){
+ const token=req.cookies?.laf_session || (req.get("cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("laf_session="))?.slice("laf_session=".length);
+ if(!token)return res.status(401).json({error:"Přihlas se prosím."});
+ const result=await pool.query("SELECT u.id,u.full_name,u.email,u.phone,u.role,u.is_active,s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW() AND u.is_active=TRUE",[hashToken(decodeURIComponent(token))]);
+ if(!result.rowCount)return res.status(401).json({error:"Relace vypršela. Přihlas se znovu."});
+ req.user=result.rows[0];req.sessionId=req.user.session_id;next();
+}
+const requireStaff=(req,res,next)=>["staff","admin"].includes(req.user.role)?next():res.status(403).json({error:"Tato část je pouze pro zaměstnance."});
+const requireAdmin=(req,res,next)=>req.user.role==="admin"?next():res.status(403).json({error:"Tato akce je pouze pro administrátora."});
+const safeUser=u=>({id:u.id,fullName:u.full_name,email:u.email,phone:u.phone,role:u.role});
+app.get("/healthz",asyncRoute(async(req,res)=>{await pool.query("SELECT 1");res.json({ok:true})}));
+app.post("/api/register",asyncRoute(async(req,res)=>{
+ const fullName=String(req.body.fullName||"").trim(),email=cleanEmail(req.body.email),phone=String(req.body.phone||"").trim(),password=String(req.body.password||"");
+ if(fullName.length<3||fullName.length>120||!validEmail(email)||email.length>254||password.length<10||password.length>128||phone.length>40)return res.status(400).json({error:"Vyplň jméno, platný e-mail a heslo o délce alespoň 10 znaků."});
+ const hash=await passwordHash(password);
+ try{const r=await pool.query("INSERT INTO users(full_name,email,phone,password_hash) VALUES($1,$2,$3,$4) RETURNING id,full_name,email,phone,role",[fullName,email,phone,hash]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'member_registered',$1)",[r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0]),message:"Registrace proběhla. Členství zatím není aktivní; permici ti vystaví zaměstnanec na místě."})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Účet s tímto e-mailem už existuje."});throw e}
+}));
+app.post("/api/login",asyncRoute(async(req,res)=>{
+ const email=cleanEmail(req.body.email),password=String(req.body.password||"");
+ const r=await pool.query("SELECT * FROM users WHERE email=$1 AND is_active=TRUE",[email]);
+ if(!r.rowCount||!(await passwordVerify(password,r.rows[0].password_hash)))return res.status(401).json({error:"Nesprávný e-mail nebo heslo."});
+ const token=randomToken();await pool.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')",[r.rows[0].id,hashToken(token)]);
+ res.setHeader("Set-Cookie",`laf_session=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_DAYS*86400}`);
+ await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'login')",[r.rows[0].id]);res.json({user:safeUser(r.rows[0])});
+}));
+app.post("/api/logout",auth,asyncRoute(async(req,res)=>{await pool.query("DELETE FROM sessions WHERE id=$1",[req.sessionId]);res.setHeader("Set-Cookie","laf_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0");res.json({ok:true})}));
+app.get("/api/me",auth,asyncRoute(async(req,res)=>{
+ const user=safeUser(req.user);
+ const m=await pool.query("SELECT id,member_number,plan_name,starts_on,ends_on,status,payment_amount,payment_method,payment_status FROM memberships WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1",[req.user.id]);
+ res.json({user,membership:m.rows[0]||null});
+}));
+app.post("/api/bootstrap-admin",asyncRoute(async(req,res)=>{
+ const setup=process.env.STAFF_SETUP_KEY;
+ if(!setup||!req.get("x-setup-key")||!crypto.timingSafeEqual(Buffer.from(String(req.get("x-setup-key"))),Buffer.from(setup)))return res.status(403).json({error:"Zřízení administrátora není povoleno. Zkontroluj STAFF_SETUP_KEY."});
+ const count=await pool.query("SELECT COUNT(*)::int AS n FROM users WHERE role='admin'");
+ if(count.rows[0].n>0)return res.status(409).json({error:"První administrátor už byl vytvořen."});
+ const fullName=String(req.body.fullName||"").trim(),email=cleanEmail(req.body.email),password=String(req.body.password||"");
+ if(fullName.length<3||!validEmail(email)||password.length<12)return res.status(400).json({error:"Vyplň jméno, e-mail a heslo o délce alespoň 12 znaků."});
+ const hash=await passwordHash(password);
+ try{const r=await pool.query("INSERT INTO users(full_name,email,password_hash,role) VALUES($1,$2,$3,'admin') RETURNING id,full_name,email,phone,role",[fullName,email,hash]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'admin_bootstrapped',$1)",[r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0]),message:"Administrátor vytvořen. Odeber nebo změň STAFF_SETUP_KEY v nastavení služby."})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Tento e-mail už existuje."});throw e}
+}));
+app.get("/api/staff/members",auth,requireStaff,asyncRoute(async(req,res)=>{
+ const q=String(req.query.q||"").trim().slice(0,100);
+ const r=await pool.query(`SELECT u.id,u.full_name,u.email,u.phone,u.created_at,m.member_number,m.plan_name,m.starts_on,m.ends_on,m.status AS membership_status FROM users u LEFT JOIN LATERAL(SELECT * FROM memberships WHERE user_id=u.id ORDER BY created_at DESC LIMIT 1)m ON TRUE WHERE u.role='member' AND ($1='' OR u.full_name ILIKE $2 OR u.email ILIKE $2 OR u.phone ILIKE $2 OR COALESCE(m.member_number,'') ILIKE $2) ORDER BY u.created_at DESC LIMIT 100`,[q,q?`%${q}%`:""]);
+ res.json({members:r.rows});
+}));
+app.post("/api/staff/members/:id/membership",auth,requireStaff,asyncRoute(async(req,res)=>{
+ const userId=Number(req.params.id),plan=String(req.body.planName||"").trim(),starts=String(req.body.startsOn||""),ends=String(req.body.endsOn||""),amount=Number(req.body.paymentAmount||0),method=String(req.body.paymentMethod||"other");
+ if(!Number.isSafeInteger(userId)||!plan||plan.length>80||!/^\d{4}-\d{2}-\d{2}$/.test(starts)||!/^\d{4}-\d{2}-\d{2}$/.test(ends)||ends<starts||!Number.isFinite(amount)||amount<0||amount>1000000||!["cash","card","transfer","other"].includes(method))return res.status(400).json({error:"Zkontroluj typ permice, datumy a údaje o platbě."});
+ const client=await pool.connect();try{await client.query("BEGIN");const u=await client.query("SELECT id FROM users WHERE id=$1 AND role='member' AND is_active=TRUE FOR UPDATE",[userId]);if(!u.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"Člen nebyl nalezen."})}
+ const number="LA-"+String(userId).padStart(6,"0");const status=ends<new Date().toISOString().slice(0,10)?"expired":"active";
+ const old=await client.query("SELECT id FROM memberships WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1",[userId]);
+ let m;if(old.rowCount)m=await client.query("UPDATE memberships SET member_number=$1,plan_name=$2,starts_on=$3,ends_on=$4,status=$5,payment_amount=$6,payment_method=$7,payment_status='recorded',created_by=$8,updated_at=NOW() WHERE id=$9 RETURNING *",[number,plan,starts,ends,status,amount,method,req.user.id,old.rows[0].id]);else m=await client.query("INSERT INTO memberships(user_id,member_number,plan_name,starts_on,ends_on,status,payment_amount,payment_method,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *",[userId,number,plan,starts,ends,status,amount,method,req.user.id]);
+ await client.query("INSERT INTO membership_events(membership_id,user_id,actor_id,event_type,details) VALUES($1,$2,$3,'membership_issued',$4)",[m.rows[0].id,userId,req.user.id,JSON.stringify({planName:plan,startsOn:starts,endsOn:ends,paymentAmount:amount,paymentMethod:method})]);
+ await client.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'membership_issued',$2,$3)",[req.user.id,userId,JSON.stringify({membershipId:m.rows[0].id})]);await client.query("COMMIT");res.status(201).json({membership:m.rows[0],message:"Permice byla vystavena."});
+ }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
+}));
+app.post("/api/admin/employees",auth,requireAdmin,asyncRoute(async(req,res)=>{
+ const fullName=String(req.body.fullName||"").trim(),email=cleanEmail(req.body.email),phone=String(req.body.phone||"").trim(),password=String(req.body.password||""),role=req.body.role==="admin"?"admin":"staff";
+ if(fullName.length<3||!validEmail(email)||password.length<12)return res.status(400).json({error:"Vyplň jméno, e-mail a heslo o délce alespoň 12 znaků."});
+ const hash=await passwordHash(password);try{const r=await pool.query("INSERT INTO users(full_name,email,phone,password_hash,role) VALUES($1,$2,$3,$4,$5) RETURNING id,full_name,email,phone,role",[fullName,email,phone,hash,role]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'employee_created',$2)",[req.user.id,r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0])})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Tento e-mail už existuje."});throw e}
+}));
+app.get("/api/admin/summary",auth,requireAdmin,asyncRoute(async(req,res)=>{
+ const r=await pool.query("SELECT COUNT(*) FILTER(WHERE role='member')::int AS members,COUNT(*) FILTER(WHERE role IN ('staff','admin'))::int AS employees,COUNT(*) FILTER(WHERE role='member' AND id IN(SELECT user_id FROM memberships WHERE status='active' AND starts_on<=CURRENT_DATE AND ends_on>=CURRENT_DATE))::int AS active_members FROM users WHERE is_active=TRUE");
+ res.json(r.rows[0]);
+}));
+app.use(express.static(path.join(__dirname,"public"),{extensions:["html"]}));
+app.get("/portal",(req,res)=>res.sendFile(path.join(__dirname,"public","portal.html")));
+app.get("/kontakty",(req,res)=>res.sendFile(path.join(__dirname,"public","kontakty.html")));
+app.get("/o-kancelari",(req,res)=>res.sendFile(path.join(__dirname,"public","o-kancelari.html")));
+app.use((err,req,res,next)=>{console.error(err);res.status(500).json({error:"Něco se pokazilo. Zkus to prosím znovu."})});
+migrate().then(()=>app.listen(PORT,()=>console.log("LA Fitness server listening on "+PORT))).catch(e=>{console.error("Database startup failed:",e);process.exit(1)});
