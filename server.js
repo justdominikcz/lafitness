@@ -33,6 +33,13 @@ async function migrate(){
  CREATE TABLE IF NOT EXISTS sessions(id BIGSERIAL PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,token_hash TEXT NOT NULL UNIQUE,expires_at TIMESTAMPTZ NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
  CREATE INDEX IF NOT EXISTS sessions_token_idx ON sessions(token_hash);
  CREATE TABLE IF NOT EXISTS memberships(id BIGSERIAL PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id),member_number TEXT NOT NULL UNIQUE,plan_name TEXT NOT NULL,starts_on DATE NOT NULL,ends_on DATE NOT NULL,status TEXT NOT NULL CHECK(status IN ('active','inactive','expired','cancelled')),payment_amount NUMERIC(10,2) NOT NULL DEFAULT 0,payment_method TEXT NOT NULL DEFAULT 'other',payment_status TEXT NOT NULL DEFAULT 'recorded',created_by BIGINT REFERENCES users(id),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+ ALTER TABLE users ADD COLUMN IF NOT EXISTS card_number TEXT;
+ UPDATE users SET card_number=LPAD((FLOOR(100000000+RANDOM()*900000000))::BIGINT::TEXT,9,'0') WHERE card_number IS NULL;
+ CREATE UNIQUE INDEX IF NOT EXISTS users_card_number_unique_idx ON users(card_number);
+ CREATE TABLE IF NOT EXISTS member_visits(id BIGSERIAL PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,staff_id BIGINT REFERENCES users(id) ON DELETE SET NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+ CREATE INDEX IF NOT EXISTS member_visits_user_idx ON member_visits(user_id,created_at DESC);
+ CREATE TABLE IF NOT EXISTS cashier_transactions(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,member_name TEXT NOT NULL DEFAULT '',description TEXT NOT NULL,amount NUMERIC(10,2) NOT NULL,payment_method TEXT NOT NULL CHECK(payment_method IN ('cash','card','transfer','other')),staff_id BIGINT REFERENCES users(id) ON DELETE SET NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+ CREATE INDEX IF NOT EXISTS cashier_transactions_user_idx ON cashier_transactions(user_id,created_at DESC);
  CREATE INDEX IF NOT EXISTS memberships_user_idx ON memberships(user_id,created_at DESC);
  CREATE TABLE IF NOT EXISTS membership_events(id BIGSERIAL PRIMARY KEY,membership_id BIGINT NOT NULL REFERENCES memberships(id),user_id BIGINT NOT NULL REFERENCES users(id),actor_id BIGINT NOT NULL REFERENCES users(id),event_type TEXT NOT NULL,details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
  CREATE TABLE IF NOT EXISTS audit_log(id BIGSERIAL PRIMARY KEY,actor_id BIGINT REFERENCES users(id),action TEXT NOT NULL,target_user_id BIGINT REFERENCES users(id),details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
@@ -55,8 +62,8 @@ app.get("/healthz",asyncRoute(async(req,res)=>{if(pool)await pool.query("SELECT 
 app.post("/api/register",asyncRoute(async(req,res)=>{
  const fullName=String(req.body.fullName||"").trim(),nameParts=fullName.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),email=cleanEmail(req.body.email),phone=String(req.body.phone||"").trim(),password=String(req.body.password||"");
  if(fullName.length<3||fullName.length>120||nameParts.length<2||!validEmail(email)||email.length>254||password.length<10||password.length>128||phone.length>40)return res.status(400).json({error:"Vyplň jméno, platný e-mail a heslo o délce alespoň 10 znaků."});
- const hash=await passwordHash(password);
- try{const r=await pool.query("INSERT INTO users(full_name,email,phone,password_hash) VALUES($1,$2,$3,$4) RETURNING id,full_name,email,phone,role",[fullName,email,phone,hash]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'member_registered',$1)",[r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0]),message:"Registrace proběhla. Členství zatím není aktivní; permici ti vystaví zaměstnanec na místě."})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Účet s tímto e-mailem už existuje."});throw e}
+ const hash=await passwordHash(password),cardNumber=String(crypto.randomInt(100000000,1000000000));
+ try{const r=await pool.query("INSERT INTO users(full_name,email,phone,password_hash,card_number) VALUES($1,$2,$3,$4,$5) RETURNING id,full_name,email,phone,role",[fullName,email,phone,hash,cardNumber]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'member_registered',$1)",[r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0]),message:"Registrace proběhla. Členství zatím není aktivní; permici ti vystaví zaměstnanec na místě."})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Účet s tímto e-mailem už existuje."});throw e}
 }));
 app.post("/api/login",asyncRoute(async(req,res)=>{
  const identifier=String(req.body.identifier||req.body.email||"").trim().toLowerCase(),password=String(req.body.password||"");
@@ -79,7 +86,12 @@ app.post("/api/logout",auth,asyncRoute(async(req,res)=>{await pool.query("DELETE
 app.get("/api/me",auth,asyncRoute(async(req,res)=>{
  const user=safeUser(req.user);
  const m=await pool.query("SELECT id,member_number,plan_name,starts_on,ends_on,status,payment_amount,payment_method,payment_status FROM memberships WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1",[req.user.id]);
- res.json({user,membership:m.rows[0]||null,mustChangePassword:Boolean(req.user.must_change_password)});
+ const [stats,transactions,card]=await Promise.all([
+  pool.query("SELECT (SELECT COUNT(*)::int FROM membership_events WHERE user_id=$1 AND event_type='membership_issued') AS memberships_issued,(SELECT COUNT(*)::int FROM member_visits WHERE user_id=$1) AS visits,(SELECT COALESCE(SUM(amount),0)::numeric(12,2) FROM cashier_transactions WHERE user_id=$1) AS total_spent",[req.user.id]),
+  pool.query("SELECT id,description,amount,payment_method,created_at FROM cashier_transactions WHERE user_id=$1 ORDER BY created_at DESC LIMIT 10",[req.user.id]),
+  pool.query("SELECT card_number FROM users WHERE id=$1",[req.user.id])
+ ]);
+ res.json({user,membership:m.rows[0]||null,cardNumber:card.rows[0]?.card_number||null,stats:stats.rows[0],transactions:transactions.rows,mustChangePassword:Boolean(req.user.must_change_password)});
 }));
 app.get("/_admin-setup/:token",(req,res)=>{
  const expected=process.env.ADMIN_SETUP_TOKEN;
@@ -102,7 +114,7 @@ app.post("/_admin-setup/:token",asyncRoute(async(req,res)=>{
 }));
 app.get("/api/staff/members",auth,requireStaff,asyncRoute(async(req,res)=>{
  const q=String(req.query.q||"").trim().slice(0,100);
- const r=await pool.query(`SELECT u.id,u.full_name,u.email,u.phone,u.is_active,u.created_at,m.member_number,m.plan_name,m.starts_on,m.ends_on,m.status AS membership_status FROM users u LEFT JOIN LATERAL(SELECT * FROM memberships WHERE user_id=u.id ORDER BY created_at DESC LIMIT 1)m ON TRUE WHERE u.role='member' AND ($1='' OR u.full_name ILIKE $2 OR u.email ILIKE $2 OR u.phone ILIKE $2 OR COALESCE(m.member_number,'') ILIKE $2) ORDER BY u.created_at DESC LIMIT 100`,[q,q?`%${q}%`:""]);
+ const r=await pool.query(`SELECT u.id,u.full_name,u.email,u.phone,u.is_active,u.created_at,u.card_number,m.member_number,m.plan_name,m.starts_on,m.ends_on,m.status AS membership_status,(SELECT COUNT(*)::int FROM membership_events me WHERE me.user_id=u.id AND me.event_type='membership_issued') AS memberships_issued,(SELECT COUNT(*)::int FROM member_visits v WHERE v.user_id=u.id) AS visits,(SELECT COALESCE(SUM(ct.amount),0)::numeric(12,2) FROM cashier_transactions ct WHERE ct.user_id=u.id) AS total_spent FROM users u LEFT JOIN LATERAL(SELECT * FROM memberships WHERE user_id=u.id ORDER BY created_at DESC LIMIT 1)m ON TRUE WHERE u.role='member' AND ($1='' OR u.full_name ILIKE $2 OR u.email ILIKE $2 OR u.phone ILIKE $2 OR COALESCE(m.member_number,'') ILIKE $2 OR u.card_number ILIKE $2) ORDER BY u.created_at DESC LIMIT 100`,[q,q?`%${q}%`:""]);
  res.json({members:r.rows});
 }));
 app.patch("/api/staff/members/:id/status",auth,requireStaff,asyncRoute(async(req,res)=>{
@@ -134,14 +146,38 @@ app.delete("/api/staff/members/:id",auth,requireManagement,asyncRoute(async(req,
   res.json({message:"Členský účet byl trvale smazán."});
  }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
 }));
+app.post("/api/staff/members/:id/check-in",auth,requireStaff,asyncRoute(async(req,res)=>{
+ const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Neplatné ID člena."});
+ const member=await pool.query("SELECT u.id FROM users u JOIN memberships m ON m.user_id=u.id WHERE u.id=$1 AND u.role='member' AND u.is_active=TRUE AND m.status='active' AND m.starts_on<=CURRENT_DATE AND m.ends_on>=CURRENT_DATE ORDER BY m.created_at DESC LIMIT 1",[id]);
+ if(!member.rowCount)return res.status(409).json({error:"Člen nemá aktivní permici nebo účet."});
+ await pool.query("INSERT INTO member_visits(user_id,staff_id) VALUES($1,$2)",[id,req.user.id]);
+ await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'member_check_in',$2)",[req.user.id,id]);
+ const count=await pool.query("SELECT COUNT(*)::int AS visits FROM member_visits WHERE user_id=$1",[id]);
+ res.status(201).json({message:"Vstup byl zaznamenán.",visits:count.rows[0].visits});
+}));
+app.post("/api/staff/cashier/transactions",auth,requireStaff,asyncRoute(async(req,res)=>{
+ const memberNumber=String(req.body.memberNumber||"").trim(),description=String(req.body.description||"").trim(),amount=Number(req.body.amount),method=String(req.body.paymentMethod||"cash");
+ if(!description||description.length>160||!Number.isFinite(amount)||amount<=0||amount>1000000||!["cash","card","transfer","other"].includes(method))return res.status(400).json({error:"Zkontroluj popis, částku a způsob platby."});
+ let member=null;if(memberNumber){const r=await pool.query("SELECT id,full_name FROM users WHERE card_number=$1 AND role='member' AND is_active=TRUE",[memberNumber]);if(!r.rowCount)return res.status(404).json({error:"Členský účet s tímto číslem karty nebyl nalezen."});member=r.rows[0]}
+ const userId=member?.id||null;
+ const result=await pool.query("INSERT INTO cashier_transactions(user_id,member_name,description,amount,payment_method,staff_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,member_name,description,amount,payment_method,created_at",[userId,member?.full_name||"Nezařazený prodej",description,amount,method,req.user.id]);
+ if(userId)await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'cashier_sale',$2,$3)",[req.user.id,userId,JSON.stringify({transactionId:result.rows[0].id,amount,description})]);
+ res.status(201).json({transaction:result.rows[0],message:"Platba byla zaevidována."});
+}));
+app.get("/api/staff/cashier/transactions",auth,requireStaff,asyncRoute(async(req,res)=>{
+ const r=await pool.query("SELECT id,member_name,description,amount,payment_method,created_at FROM cashier_transactions ORDER BY created_at DESC LIMIT 50");
+ const total=await pool.query("SELECT COALESCE(SUM(amount),0)::numeric(12,2) AS total FROM cashier_transactions WHERE created_at::date=CURRENT_DATE");
+ res.json({transactions:r.rows,todayTotal:total.rows[0].total});
+}));
 app.post("/api/staff/members/:id/membership",auth,requireStaff,asyncRoute(async(req,res)=>{
  const userId=Number(req.params.id),plan=String(req.body.planName||"").trim(),starts=String(req.body.startsOn||""),ends=String(req.body.endsOn||""),amount=Number(req.body.paymentAmount||0),method=String(req.body.paymentMethod||"other");
  if(!Number.isSafeInteger(userId)||!plan||plan.length>80||!/^\d{4}-\d{2}-\d{2}$/.test(starts)||!/^\d{4}-\d{2}-\d{2}$/.test(ends)||ends<starts||!Number.isFinite(amount)||amount<0||amount>1000000||!["cash","card","transfer","other"].includes(method))return res.status(400).json({error:"Zkontroluj typ permice, datumy a údaje o platbě."});
  const client=await pool.connect();try{await client.query("BEGIN");const u=await client.query("SELECT id FROM users WHERE id=$1 AND role='member' AND is_active=TRUE FOR UPDATE",[userId]);if(!u.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"Člen nebyl nalezen."})}
- const number="LA-"+String(userId).padStart(6,"0");const status=ends<new Date().toISOString().slice(0,10)?"expired":"active";
+ const card=await client.query("SELECT card_number FROM users WHERE id=$1",[userId]);const number=card.rows[0].card_number;const status=ends<new Date().toISOString().slice(0,10)?"expired":"active";
  const old=await client.query("SELECT id FROM memberships WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1",[userId]);
  let m;if(old.rowCount)m=await client.query("UPDATE memberships SET member_number=$1,plan_name=$2,starts_on=$3,ends_on=$4,status=$5,payment_amount=$6,payment_method=$7,payment_status='recorded',created_by=$8,updated_at=NOW() WHERE id=$9 RETURNING *",[number,plan,starts,ends,status,amount,method,req.user.id,old.rows[0].id]);else m=await client.query("INSERT INTO memberships(user_id,member_number,plan_name,starts_on,ends_on,status,payment_amount,payment_method,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *",[userId,number,plan,starts,ends,status,amount,method,req.user.id]);
  await client.query("INSERT INTO membership_events(membership_id,user_id,actor_id,event_type,details) VALUES($1,$2,$3,'membership_issued',$4)",[m.rows[0].id,userId,req.user.id,JSON.stringify({planName:plan,startsOn:starts,endsOn:ends,paymentAmount:amount,paymentMethod:method})]);
+ if(amount>0)await client.query("INSERT INTO cashier_transactions(user_id,member_name,description,amount,payment_method,staff_id) VALUES($1,$2,$3,$4,$5,$6)",[userId,u.rows[0].full_name,"Permice: "+plan,amount,method,req.user.id]);
  await client.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'membership_issued',$2,$3)",[req.user.id,userId,JSON.stringify({membershipId:m.rows[0].id})]);await client.query("COMMIT");res.status(201).json({membership:m.rows[0],message:"Permice byla vystavena."});
  }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
 }));
