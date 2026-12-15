@@ -145,11 +145,19 @@ app.post("/api/staff/members/:id/membership",auth,requireStaff,asyncRoute(async(
  await client.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'membership_issued',$2,$3)",[req.user.id,userId,JSON.stringify({membershipId:m.rows[0].id})]);await client.query("COMMIT");res.status(201).json({membership:m.rows[0],message:"Permice byla vystavena."});
  }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
 }));
+app.post("/api/admin/employees/generate-password",auth,requireManagement,asyncRoute(async(req,res)=>{
+ const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*";
+ const bytes=crypto.randomBytes(20);
+ let password="";
+ for(let i=0;i<bytes.length;i++)password+=alphabet[bytes[i]%alphabet.length];
+ password+="aA7!";
+ res.json({password});
+}));
 app.post("/api/admin/employees",auth,requireManagement,asyncRoute(async(req,res)=>{
  const fullName=String(req.body.fullName||"").trim(),nameParts=fullName.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),email=nameParts.length>=2?cleanEmail(nameParts[0]+"."+nameParts.slice(1).join(".")+"@lafitness.ls"):"",phone=String(req.body.phone||"").trim(),password=String(req.body.password||""),role=req.body.role;
  const allowedRoles=req.user.role==="admin"?["staff","management","admin"]:["staff","management"];
  if(fullName.length<3||fullName.length>120||!validEmail(email)||email.length>254||phone.length>40||password.length<12||password.length>128||!allowedRoles.includes(role))return res.status(400).json({error:"Vyplň platné údaje a oprávněnou roli. Management může zakládat zaměstnance a management, administrátory pouze administrátor."});
- const temporaryPassword=password;const hash=await passwordHash(temporaryPassword);try{const r=await pool.query("INSERT INTO users(full_name,email,phone,password_hash,role) VALUES($1,$2,$3,$4,$5) RETURNING id,full_name,email,phone,role",[fullName,email,phone,hash,role]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'employee_created',$2)",[req.user.id,r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0]),temporaryPassword})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Tento e-mail už existuje."});throw e}
+ const temporaryPassword=password;const hash=await passwordHash(temporaryPassword);try{const r=await pool.query("INSERT INTO users(full_name,email,phone,password_hash,role,must_change_password) VALUES($1,$2,$3,$4,$5,TRUE) RETURNING id,full_name,email,phone,role",[fullName,email,phone,hash,role]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'employee_created',$2)",[req.user.id,r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0]),temporaryPassword})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Tento e-mail už existuje."});throw e}
 }));
 app.get("/api/admin/employees",auth,requireManagement,asyncRoute(async(req,res)=>{
  const r=await pool.query("SELECT id,full_name,email,phone,role,is_active,created_at FROM users WHERE role IN ('staff','management','admin') AND ($1=TRUE OR role<>'admin') ORDER BY CASE role WHEN 'admin' THEN 1 WHEN 'management' THEN 2 ELSE 3 END,full_name ASC",[req.user.role==="admin"]);
