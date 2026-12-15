@@ -52,3 +52,25 @@
 
 /* Keep login and signed-in workspace mutually exclusive */
 .portal-heading.hidden,#authView.hidden,#memberView.hidden,#staffView.hidden{display:none!important}
+
+
+/* Full-screen signed-in employee workspace */
+.portal-shell:has(#staffView:not(.hidden)),
+.portal-shell:has(#memberView:not(.hidden)){
+  width:100%;
+  max-width:none;
+  margin:0;
+  padding:0;
+}
+#staffView.la-workspace{
+  width:100%;
+  min-height:calc(100vh - 48px);
+  grid-template-columns:250px minmax(0,1fr);
+}
+#staffView .la-sidebar{height:calc(100vh - 48px);top:48px}
+#staffView .la-content{width:100%;max-width:none;margin:0;padding:40px clamp(24px,4vw,72px) 72px}
+@media(max-width:850px){
+  #staffView.la-workspace{grid-template-columns:1fr}
+  #staffView .la-sidebar{height:auto;top:0}
+  #staffView .la-content{padding:24px 16px}
+}
