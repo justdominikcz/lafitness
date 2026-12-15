@@ -95,3 +95,8 @@
 .password-dialog h2{margin:0;color:#fff}.password-dialog p{color:#aab8d5;font-size:13px}
 .password-dialog label{display:grid;gap:7px;color:#eaf0ff;font-size:12px;font-weight:700}
 .password-dialog input{width:100%;box-sizing:border-box;background:#07112e;border:1px solid #293858;border-radius:6px;padding:12px;color:#fff}
+
+#employeeForm .generated-value{display:flex;align-items:center;min-height:44px;width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #293858;border-radius:6px;background:#07112e;color:#ffc400;font:500 13px "DM Sans",sans-serif;overflow-wrap:anywhere}
+#employeeForm output.generated-value{white-space:normal}
+#employeeForm .generate-password-row{display:flex;gap:10px;align-items:center}
+#employeeForm .generate-password-row output{flex:1;min-width:0}
