@@ -74,3 +74,12 @@
   #staffView .la-sidebar{height:auto;top:0}
   #staffView .la-content{padding:24px 16px}
 }
+
+.member-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.member-actions button{padding:8px 11px;border:1px solid #ffc400;border-radius:5px;background:transparent;color:#ffc400;font-size:11px;font-weight:800;cursor:pointer}
+.member-actions button:hover{background:#ffc400;color:#071438}
+.member-actions .account-toggle{border-color:#9eabc8;color:#d4def6}
+.member-actions .account-delete{border-color:#e35d6a;color:#ff8b96}
+.member-actions .account-delete:hover{background:#e35d6a;color:#fff}
+.account-active{color:#52d69a}.account-inactive{color:#ff8b96}
+@media(max-width:680px){.member-row{align-items:flex-start;flex-direction:column}.member-actions{justify-content:flex-start}}
