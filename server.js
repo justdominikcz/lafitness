@@ -26,7 +26,6 @@ async function migrate(){
  CREATE TABLE IF NOT EXISTS users(id BIGSERIAL PRIMARY KEY,full_name TEXT NOT NULL,email TEXT NOT NULL UNIQUE,phone TEXT NOT NULL DEFAULT '',password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'member' CHECK(role IN ('member','staff','admin')),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),is_active BOOLEAN NOT NULL DEFAULT TRUE);
  ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;
  ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
- await pool.query("UPDATE users SET email='benjamin.brown@lafitness.ls' WHERE LOWER(full_name)='benjamin brown' AND LOWER(email)='enjamin.rown@lafitness.ls'");
  ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
  ALTER TABLE users ADD CONSTRAINT users_role_check CHECK(role IN ('member','staff','management','admin'));
  UPDATE users SET role='admin' WHERE LOWER(email)='admin@lafitness.ls';
@@ -38,6 +37,7 @@ async function migrate(){
  CREATE TABLE IF NOT EXISTS membership_events(id BIGSERIAL PRIMARY KEY,membership_id BIGINT NOT NULL REFERENCES memberships(id),user_id BIGINT NOT NULL REFERENCES users(id),actor_id BIGINT NOT NULL REFERENCES users(id),event_type TEXT NOT NULL,details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
  CREATE TABLE IF NOT EXISTS audit_log(id BIGSERIAL PRIMARY KEY,actor_id BIGINT REFERENCES users(id),action TEXT NOT NULL,target_user_id BIGINT REFERENCES users(id),details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
  `);
+ await pool.query("UPDATE users SET email='benjamin.brown@lafitness.ls' WHERE LOWER(full_name)='benjamin brown' AND LOWER(email)='enjamin.rown@lafitness.ls'");
 }
 async function auth(req,res,next){
  const token=req.cookies?.laf_session || (req.get("cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("laf_session="))?.slice("laf_session=".length);
