@@ -173,6 +173,33 @@ app.patch("/api/admin/employees/:id",auth,requireManagement,asyncRoute(async(req
   res.json({employee:r.rows[0],message:"Zaměstnanecký účet byl upraven."});
  }catch(e){if(e.code==="23505")return res.status(409).json({error:"Tento e-mail už používá jiný účet."});throw e}
 }));
+app.delete("/api/admin/employees/:id",auth,requireManagement,asyncRoute(async(req,res)=>{
+ const id=Number(req.params.id);
+ if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Neplatné ID účtu."});
+ if(id===Number(req.user.id))return res.status(400).json({error:"Svůj vlastní účet nemůžeš smazat."});
+ const client=await pool.connect();
+ try{
+  await client.query("BEGIN");
+  const user=await client.query("SELECT id,full_name,email,role,is_active FROM users WHERE id=$1 AND role IN ('staff','management','admin') FOR UPDATE",[id]);
+  if(!user.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"Zaměstnanecký účet nebyl nalezen."});}
+  const target=user.rows[0];
+  if(req.user.role!=="admin"&&target.role==="admin"){await client.query("ROLLBACK");return res.status(403).json({error:"Administrátorské účty může mazat pouze administrátor."});}
+  if(target.is_active){await client.query("ROLLBACK");return res.status(409).json({error:"Před smazáním je nutné zaměstnanecký účet nejprve deaktivovat."});}
+  if(target.role==="admin"){
+   const admins=await client.query("SELECT COUNT(*)::int AS n FROM users WHERE role='admin' AND is_active=TRUE");
+   if(admins.rows[0].n<=1){await client.query("ROLLBACK");return res.status(409).json({error:"Nelze smazat poslední aktivní administrátorský účet."});}
+  }
+  await client.query("DELETE FROM membership_events WHERE user_id=$1 OR actor_id=$1 OR membership_id IN (SELECT id FROM memberships WHERE user_id=$1)",[id]);
+  await client.query("UPDATE audit_log SET actor_id=NULL,target_user_id=NULL,details=details||$1::jsonb WHERE actor_id=$2 OR target_user_id=$2",[JSON.stringify({deletedAccountId:id,deletedEmail:target.email}),id]);
+  await client.query("UPDATE memberships SET created_by=NULL WHERE created_by=$1",[id]);
+  await client.query("DELETE FROM memberships WHERE user_id=$1",[id]);
+  await client.query("DELETE FROM sessions WHERE user_id=$1",[id]);
+  await client.query("DELETE FROM users WHERE id=$1",[id]);
+  await client.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'employee_deleted',NULL,$2)",[req.user.id,JSON.stringify({deletedAccountId:id,fullName:target.full_name,email:target.email})]);
+  await client.query("COMMIT");
+  res.json({message:"Zaměstnanecký účet byl trvale smazán."});
+ }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
+}));
 app.get("/api/admin/summary",auth,requireAdmin,asyncRoute(async(req,res)=>{
  const r=await pool.query("SELECT COUNT(*) FILTER(WHERE role='member')::int AS members,COUNT(*) FILTER(WHERE role IN ('staff','management','admin'))::int AS employees,COUNT(*) FILTER(WHERE role='member' AND id IN(SELECT user_id FROM memberships WHERE status='active' AND starts_on<=CURRENT_DATE AND ends_on>=CURRENT_DATE))::int AS active_members FROM users WHERE is_active=TRUE");
  res.json(r.rows[0]);
