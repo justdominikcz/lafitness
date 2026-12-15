@@ -102,3 +102,5 @@
 #employeeForm .generate-password-row output{flex:1;min-width:0}
 
 .generate-password-btn{border:1px solid #53617b;background:transparent;color:#f5f7ff;border-radius:6px;padding:10px 14px;cursor:pointer;font:inherit}.generate-password-btn:hover{border-color:#ffc400;color:#ffc400}
+
+.employee-delete-btn{border:1px solid #a94b60;background:transparent;color:#ff879b;border-radius:6px;padding:8px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}.employee-delete-btn:hover{background:#451a2a;border-color:#ff879b}.employee-delete-btn:disabled{opacity:.5;cursor:wait}
