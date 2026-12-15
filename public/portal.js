@@ -1,16 +1,51 @@
 const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s)];let currentUser=null,selectedMember=null;function showMessage(target,text,error=false){const el=$(target);el.textContent=text;el.classList.toggle("error",error)}async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",headers:{"Content-Type":"application/json",...(options.headers||{})},...options});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||"Požadavek se nepodařilo dokončit.");return data}function formData(form){return Object.fromEntries(new FormData(form).entries())}function switchTab(tab){$$(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));$("#loginForm").classList.toggle("hidden",tab!=="login");$("#registerForm").classList.toggle("hidden",tab!=="register");showMessage("#authMessage","")}$$(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));function hideViews(){$("#authView").classList.add("hidden");$("#memberView").classList.add("hidden");$("#staffView").classList.add("hidden")}function memberDashboard(data){hideViews();$("#memberView").classList.remove("hidden");$("#memberName").textContent=data.user.fullName.split(" ")[0];$("#memberEmail").textContent=data.user.email;$("#memberPhone").textContent=data.user.phone||"Telefon nebyl vyplněn";const card=$("#membershipCard"),m=data.membership; if(m&&m.status==="active"&&m.starts_on<=new Date().toISOString().slice(0,10)&&m.ends_on>=new Date().toISOString().slice(0,10)){card.innerHTML=`<div class="card-top"><img src="/assets/la-fitness-logo.svg" alt="LA Fitness"><span>DIGITÁLNÍ ČLENSKÁ KARTA</span></div><div class="card-state">● AKTIVNÍ ČLENSTVÍ</div><h3>${escapeHtml(m.plan_name)}</h3><p>Platnost: ${formatDate(m.starts_on)} – ${formatDate(m.ends_on)}</p><div class="card-bottom"><span>ČÍSLO ČLENA ${escapeHtml(m.member_number)}</span><span>LA FITNESS</span></div>`;$("#memberCardNumber").textContent=m.member_number}else{card.innerHTML=`<div class="card-top"><img src="/assets/la-fitness-logo.svg" alt="LA Fitness"><span>DIGITÁLNÍ ČLENSKÁ KARTA</span></div><div class="card-state">BEZ AKTIVNÍ PERMICE</div><h3>${m?"Členství není aktivní":"Členství zatím není aktivní"}</h3><p>Tvůj účet je připravený. Pro získání vstupu navštiv recepci LA Fitness, kde ti zaměstnanec vystaví permici.</p><div class="card-bottom"><span>LA FITNESS</span><span>REGISTROVANÝ ČLEN</span></div>`}}function formatDate(v){return new Date(v+"T00:00:00").toLocaleDateString("cs-CZ")}function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}async function loadMembers(){const q=$("#memberSearch").value.trim();const data=await api("/api/staff/members?q="+encodeURIComponent(q));const box=$("#memberResults");if(!data.members.length){box.innerHTML="<p class='form-note'>Žádní členové nenalezeni.</p>";return}box.innerHTML=data.members.map(m=>`<article class="member-row"><div><strong>${escapeHtml(m.full_name)}</strong><small>${escapeHtml(m.email)} · ${escapeHtml(m.phone||"Bez telefonu")} · ${m.membership_status?escapeHtml(m.membership_status):"Bez permice"}</small></div><button data-member="${m.id}" data-name="${escapeHtml(m.full_name)}" data-email="${escapeHtml(m.email)}">Vystavit permici</button></article>`).join("");$$("[data-member]").forEach(b=>b.addEventListener("click",()=>{selectedMember=Number(b.dataset.member);$("#selectedMember").textContent=b.dataset.name+" · "+b.dataset.email;$("#issueMemberNumber").value="LA-"+String(selectedMember).padStart(6,"0");$("#issuePanel").classList.remove("hidden");$("#issuePanel").scrollIntoView({behavior:"smooth",block:"start"})}))}async function staffDashboard(data){hideViews();$("#staffView").classList.remove("hidden");$("#staffIdentity").textContent=data.user.fullName+" · "+(data.user.role==="admin"?"Administrátor":"Zaměstnanec");await loadMembers();if(data.user.role==="admin"){const s=await api("/api/admin/summary");$("#adminSummary").classList.remove("hidden");$("#adminSummary").innerHTML=[["members","Registrovaní členové"],["active_members","Aktivní permice"],["employees","Zaměstnanci"]].map(([k,l])=>`<div class="summary-item"><strong>${s[k]}</strong><span>${l}</span></div>`).join("");$("#employeeCreate").classList.remove("hidden");await loadEmployees()}}async function enter(data){currentUser=data.user;if(data.user.role==="member"){const me=await api("/api/me");memberDashboard(me)}else await staffDashboard(data)}async function restore(){try{const data=await api("/api/me");await enter(data)}catch{$("#authView").classList.remove("hidden")}}$("#loginForm").addEventListener("submit",async e=>{e.preventDefault();try{const d=await api("/api/login",{method:"POST",body:JSON.stringify(formData(e.target))});await enter(d)}catch(err){showMessage("#authMessage",err.message,true)}});$("#registerForm").addEventListener("submit",async e=>{e.preventDefault();try{const d=await api("/api/register",{method:"POST",body:JSON.stringify(formData(e.target))});showMessage("#authMessage",d.message);e.target.reset();switchTab("login")}catch(err){showMessage("#authMessage",err.message,true)}});$$(".logout-btn").forEach(b=>b.addEventListener("click",async()=>{try{await api("/api/logout",{method:"POST"})}catch{}location.reload()}));$("#searchMembers").addEventListener("click",()=>loadMembers().catch(e=>showMessage("#globalMessage",e.message,true)));$("#memberSearch").addEventListener("keydown",e=>{if(e.key==="Enter")loadMembers().catch(err=>showMessage("#globalMessage",err.message,true))});$("#issueForm").addEventListener("submit",async e=>{e.preventDefault();if(!selectedMember)return;try{const d=await api("/api/staff/members/"+selectedMember+"/membership",{method:"POST",body:JSON.stringify(formData(e.target))});showMessage("#globalMessage",d.message);$("#issuePanel").classList.add("hidden");await loadMembers()}catch(err){showMessage("#globalMessage",err.message,true)}});$("#employeeForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/admin/employees",{method:"POST",body:JSON.stringify(formData(e.target))});showMessage("#globalMessage","Zaměstnanecký účet byl vytvořen.");e.target.reset();await loadEmployees()}catch(err){showMessage("#globalMessage",err.message,true)}});
 async function loadEmployees(){
- const data=await api("/api/admin/employees"),box=$("#employeeResults");
- if(!data.employees.length){box.innerHTML="<p class='form-note'>Zatím tu nejsou žádné zaměstnanecké účty.</p>";return}
- box.innerHTML=data.employees.map(x=>`<article class="member-row"><div><strong>${escapeHtml(x.full_name)}</strong><small>${escapeHtml(x.email)} · ${x.role==="admin"?"Administrátor":"Zaměstnanec"} · ${x.is_active?"Aktivní":"Deaktivovaný"}</small></div><button type="button" data-edit-employee="${x.id}">Upravit</button></article>`).join("");
- $("[data-edit-employee]").forEach(b=>b.addEventListener("click",()=>openEmployeeEdit(data.employees.find(x=>Number(x.id)===Number(b.dataset.editEmployee)))));
+ const data=await api("/api/admin/employees");
+ const box=$("#employeeResults");
+ const count=$("#employeeCount");
+ const query=($("#employeeSearch")?.value||"").trim().toLocaleLowerCase("cs-CZ");
+ const employees=data.employees||[];
+ count.textContent=employees.length+" účtů";
+ const filtered=employees.filter(x=>(x.full_name+" "+x.email).toLocaleLowerCase("cs-CZ").includes(query));
+ if(!filtered.length){
+  box.innerHTML="<p class='form-note'>"+(employees.length?"Žádné účty neodpovídají hledání.":"Zatím nebyl vytvořen žádný zaměstnanecký účet.")+"</p>";
+  return;
+ }
+ box.innerHTML=filtered.map(x=>`<article class="employee-row">
+  <div class="employee-avatar">${escapeHtml((x.full_name||"?").trim().charAt(0).toUpperCase())}</div>
+  <div class="employee-main"><strong>${escapeHtml(x.full_name)}</strong><small>${escapeHtml(x.email)}${x.phone?" · "+escapeHtml(x.phone):""}</small></div>
+  <span class="employee-role ${x.role==="admin"?"is-admin":"is-staff"}">${x.role==="admin"?"Administrátor":"Zaměstnanec"}</span>
+  <span class="employee-status ${x.is_active?"is-active":"is-inactive"}">${x.is_active?"Aktivní":"Deaktivovaný"}</span>
+  <button type="button" class="employee-edit-btn" data-edit-employee="${x.id}">Upravit</button>
+ </article>`).join("");
+ box.querySelectorAll("[data-edit-employee]").forEach(b=>b.addEventListener("click",()=>openEmployeeEdit(employees.find(x=>Number(x.id)===Number(b.dataset.editEmployee)))));
 }
 function openEmployeeEdit(x){
- if(!x)return;const f=$("#employeeEditForm");f.elements.id.value=x.id;f.elements.fullName.value=x.full_name;f.elements.email.value=x.email;f.elements.phone.value=x.phone||"";f.elements.password.value="";f.elements.role.value=x.role;f.elements.isActive.value=String(x.is_active);$("#employeeEditPanel").classList.remove("hidden");$("#employeeEditPanel").scrollIntoView({behavior:"smooth",block:"start"});
+ if(!x)return;
+ const f=$("#employeeEditForm");
+ f.elements.id.value=x.id;
+ f.elements.fullName.value=x.full_name||"";
+ f.elements.email.value=x.email||"";
+ f.elements.phone.value=x.phone||"";
+ f.elements.password.value="";
+ f.elements.role.value=x.role;
+ f.elements.isActive.value=String(x.is_active);
+ $("#employeeEditPanel").classList.remove("hidden");
+ $("#employeeEditPanel").scrollIntoView({behavior:"smooth",block:"start"});
 }
 $("#employeeEditForm").addEventListener("submit",async e=>{
- e.preventDefault();const d=formData(e.target),id=d.id;delete d.id;d.isActive=d.isActive==="true";
- try{const r=await api("/api/admin/employees/"+id,{method:"PATCH",body:JSON.stringify(d)});showMessage("#globalMessage",r.message);$("#employeeEditPanel").classList.add("hidden");await loadEmployees()}catch(err){showMessage("#globalMessage",err.message,true)}
+ e.preventDefault();
+ const d=formData(e.target);
+ const id=d.id;
+ delete d.id;
+ d.isActive=d.isActive==="true";
+ try{
+  const r=await api("/api/admin/employees/"+id,{method:"PATCH",body:JSON.stringify(d)});
+  showMessage("#globalMessage",r.message);
+  $("#employeeEditPanel").classList.add("hidden");
+  await loadEmployees();
+ }catch(err){showMessage("#globalMessage",err.message,true)}
 });
 $("#cancelEmployeeEdit").addEventListener("click",()=>$("#employeeEditPanel").classList.add("hidden"));
-$("#year").textContent=new Date().getFullYear();restore();
+$("#employeeSearch").addEventListener("input",()=>loadEmployees().catch(err=>showMessage("#globalMessage",err.message,true)));
+restore();
