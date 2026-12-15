@@ -91,8 +91,39 @@ app.post("/_admin-setup/:token",asyncRoute(async(req,res)=>{
 }));
 app.get("/api/staff/members",auth,requireStaff,asyncRoute(async(req,res)=>{
  const q=String(req.query.q||"").trim().slice(0,100);
- const r=await pool.query(`SELECT u.id,u.full_name,u.email,u.phone,u.created_at,m.member_number,m.plan_name,m.starts_on,m.ends_on,m.status AS membership_status FROM users u LEFT JOIN LATERAL(SELECT * FROM memberships WHERE user_id=u.id ORDER BY created_at DESC LIMIT 1)m ON TRUE WHERE u.role='member' AND ($1='' OR u.full_name ILIKE $2 OR u.email ILIKE $2 OR u.phone ILIKE $2 OR COALESCE(m.member_number,'') ILIKE $2) ORDER BY u.created_at DESC LIMIT 100`,[q,q?`%${q}%`:""]);
+ const r=await pool.query(`SELECT u.id,u.full_name,u.email,u.phone,u.is_active,u.created_at,m.member_number,m.plan_name,m.starts_on,m.ends_on,m.status AS membership_status FROM users u LEFT JOIN LATERAL(SELECT * FROM memberships WHERE user_id=u.id ORDER BY created_at DESC LIMIT 1)m ON TRUE WHERE u.role='member' AND ($1='' OR u.full_name ILIKE $2 OR u.email ILIKE $2 OR u.phone ILIKE $2 OR COALESCE(m.member_number,'') ILIKE $2) ORDER BY u.created_at DESC LIMIT 100`,[q,q?`%${q}%`:""]);
  res.json({members:r.rows});
+}));
+app.patch("/api/staff/members/:id/status",auth,requireStaff,asyncRoute(async(req,res)=>{
+ const id=Number(req.params.id),active=req.body.isActive===true;
+ if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Neplatné ID účtu."});
+ const r=await pool.query("UPDATE users SET is_active=$1 WHERE id=$2 AND role='member' RETURNING id,full_name,email,is_active",[active,id]);
+ if(!r.rowCount)return res.status(404).json({error:"Členský účet nebyl nalezen."});
+ await pool.query("DELETE FROM sessions WHERE user_id=$1",[id]);
+ await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,$2,$3,$4)",[req.user.id,active?"member_activated":"member_deactivated",id,JSON.stringify({email:r.rows[0].email})]);
+ res.json({member:r.rows[0],message:active?"Členský účet byl aktivován.":"Členský účet byl deaktivován."});
+}));
+app.delete("/api/staff/members/:id",auth,requireManagement,asyncRoute(async(req,res)=>{
+ const id=Number(req.params.id);
+ if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Neplatné ID účtu."});
+ const client=await pool.connect();
+ try{
+  await client.query("BEGIN");
+  const user=await client.query("SELECT id,full_name,email FROM users WHERE id=$1 AND role='member' FOR UPDATE",[id]);
+  if(!user.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"Členský účet nebyl nalezen."});}
+  const memberships=await client.query("SELECT id FROM memberships WHERE user_id=$1",[id]);
+  if(memberships.rowCount){
+   await client.query("DELETE FROM membership_events WHERE user_id=$1",[id]);
+   await client.query("DELETE FROM membership_events WHERE membership_id IN (SELECT id FROM memberships WHERE user_id=$1)",[id]);
+   await client.query("DELETE FROM memberships WHERE user_id=$1",[id]);
+  }
+  await client.query("DELETE FROM sessions WHERE user_id=$1",[id]);
+  await client.query("UPDATE audit_log SET target_user_id=NULL,details=details||$1::jsonb WHERE target_user_id=$2", [JSON.stringify({deletedAccountId:id,deletedEmail:user.rows[0].email}),id]);
+  await client.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'member_deleted',NULL,$2)",[req.user.id,JSON.stringify({deletedAccountId:id,fullName:user.rows[0].full_name,email:user.rows[0].email})]);
+  await client.query("DELETE FROM users WHERE id=$1",[id]);
+  await client.query("COMMIT");
+  res.json({message:"Členský účet byl trvale smazán."});
+ }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
 }));
 app.post("/api/staff/members/:id/membership",auth,requireStaff,asyncRoute(async(req,res)=>{
  const userId=Number(req.params.id),plan=String(req.body.planName||"").trim(),starts=String(req.body.startsOn||""),ends=String(req.body.endsOn||""),amount=Number(req.body.paymentAmount||0),method=String(req.body.paymentMethod||"other");
