@@ -5,7 +5,7 @@ const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s
  $("#employeeCreate").classList.toggle("hidden",name!=="employees");
  $("#issuePanel").classList.add("hidden");
 }
-$("#staffSectionTabs").addEventListener("click",e=>{const b=e.target.closest("[data-staff-section]");if(b&&!b.classList.contains("hidden"))switchStaffSection(b.dataset.staffSection)});
+$("#staffSectionTabs")?.addEventListener("click",e=>{const b=e.target.closest("[data-staff-section]");if(b&&!b.classList.contains("hidden"))switchStaffSection(b.dataset.staffSection)});
 function showStaffPage(name){const pages={home:"#staffHome",members:"#staffMembersPage",cash:"#staffCashPage",management:"#staffManagementPage"};Object.entries(pages).forEach(([key,selector])=>$(selector).classList.toggle("hidden",key!==name));$$(".la-nav [data-page]").forEach(button=>button.classList.toggle("active",button.dataset.page===name));if(name==="members")$("#issuePanel").classList.add("hidden");}
 $(".la-nav").addEventListener("click",event=>{const button=event.target.closest("[data-page]");if(!button||button.classList.contains("hidden"))return;showStaffPage(button.dataset.page);});
 $$("[data-open-page]").forEach(button=>button.addEventListener("click",()=>showStaffPage(button.dataset.openPage)));
