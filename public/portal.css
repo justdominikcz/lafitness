@@ -100,3 +100,5 @@
 #employeeForm output.generated-value{white-space:normal}
 #employeeForm .generate-password-row{display:flex;gap:10px;align-items:center}
 #employeeForm .generate-password-row output{flex:1;min-width:0}
+
+.generate-password-btn{border:1px solid #53617b;background:transparent;color:#f5f7ff;border-radius:6px;padding:10px 14px;cursor:pointer;font:inherit}.generate-password-btn:hover{border-color:#ffc400;color:#ffc400}
