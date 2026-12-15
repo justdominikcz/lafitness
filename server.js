@@ -49,7 +49,7 @@ async function auth(req,res,next){
 const requireStaff=(req,res,next)=>["staff","management","admin"].includes(req.user.role)?next():res.status(403).json({error:"Tato část je pouze pro zaměstnance."});
 const requireManagement=(req,res,next)=>["management","admin"].includes(req.user.role)?next():res.status(403).json({error:"Tato sekce je dostupná pouze managementu a administrátorům."});
 const requireAdmin=(req,res,next)=>req.user.role==="admin"?next():res.status(403).json({error:"Tato akce je pouze pro administrátora."});
-const safeUser=u=>({id:u.id,fullName:u.full_name,email:u.email,username:u.username||null,phone:u.phone,role:u.role});
+const safeUser=u=>({id:u.id,fullName:u.full_name,email:u.email,username:u.username||null,phone:u.phone,role:u.role,mustChangePassword:u.must_change_password===true});
 app.use("/api",(req,res,next)=>{if(!pool)return res.status(503).json({error:"Portál čeká na nastavení DATABASE_URL v Renderu."});next()});
 app.get("/healthz",asyncRoute(async(req,res)=>{if(pool)await pool.query("SELECT 1");res.json({ok:true,databaseConfigured})}));
 app.post("/api/register",asyncRoute(async(req,res)=>{
@@ -65,7 +65,7 @@ app.post("/api/login",asyncRoute(async(req,res)=>{
  if(!r.rows[0].is_active)return res.status(403).json({error:"Váš účet je deaktivovaný. Přihlášení není možné. Kontaktujte recepci nebo vedení LA Fitness."});
  const token=randomToken();await pool.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')",[r.rows[0].id,hashToken(token)]);
  res.setHeader("Set-Cookie",`laf_session=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_DAYS*86400}`);
- await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'login')",[r.rows[0].id]);res.json({user:safeUser(r.rows[0])});
+ await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'login')",[r.rows[0].id]);res.json({user:safeUser(r.rows[0]),mustChangePassword:r.rows[0].must_change_password===true});
 }));
 app.post("/api/me/change-password",auth,asyncRoute(async(req,res)=>{
  const password=String(req.body.password||"");
@@ -162,6 +162,22 @@ app.post("/api/admin/employees",auth,requireManagement,asyncRoute(async(req,res)
 app.get("/api/admin/employees",auth,requireManagement,asyncRoute(async(req,res)=>{
  const r=await pool.query("SELECT id,full_name,email,phone,role,is_active,created_at FROM users WHERE role IN ('staff','management','admin') AND ($1=TRUE OR role<>'admin') ORDER BY CASE role WHEN 'admin' THEN 1 WHEN 'management' THEN 2 ELSE 3 END,full_name ASC",[req.user.role==="admin"]);
  res.json({employees:r.rows});
+}));
+app.post("/api/admin/employees/:id/reset-password",auth,requireManagement,asyncRoute(async(req,res)=>{
+ const id=Number(req.params.id);
+ if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Neplatné ID účtu."});
+ const target=await pool.query("SELECT id,role FROM users WHERE id=$1 AND role IN ('staff','management','admin')",[id]);
+ if(!target.rowCount)return res.status(404).json({error:"Zaměstnanecký účet nebyl nalezen."});
+ if(req.user.role!=="admin"&&target.rows[0].role==="admin")return res.status(403).json({error:"Administrátorské účty může spravovat pouze administrátor."});
+ if(id===Number(req.user.id))return res.status(400).json({error:"Nemůžeš resetovat heslo právě přihlášeného účtu."});
+ const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*";
+ const bytes=crypto.randomBytes(24);let password="";
+ for(let i=0;i<bytes.length;i++)password+=alphabet[bytes[i]%alphabet.length];
+ password+="aA7!";
+ const hash=await passwordHash(password);
+ await pool.query("UPDATE users SET password_hash=$1,must_change_password=TRUE WHERE id=$2",[hash,id]);
+ await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'employee_password_reset',$2)",[req.user.id,id]);
+ res.json({temporaryPassword:password,message:"Dočasné heslo bylo nastaveno. Zaměstnanec si ho musí při přihlášení změnit."});
 }));
 app.patch("/api/admin/employees/:id",auth,requireManagement,asyncRoute(async(req,res)=>{
  const id=Number(req.params.id),fullName=String(req.body.fullName||"").trim(),email=cleanEmail(req.body.email),phone=String(req.body.phone||"").trim(),role=req.body.role,active=req.body.isActive===true,password=String(req.body.password||"");
