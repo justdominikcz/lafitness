@@ -72,8 +72,8 @@ if (!state.configured) {
           CASE
             WHEN u.is_active = FALSE THEN 'deactivated'
             WHEN m.id IS NULL THEN NULL
-            WHEN m.status IN ('inactive', 'cancelled') THEN 'deactivated'
             WHEN m.status = 'expired' OR m.ends_on < CURRENT_DATE THEN 'expired'
+            WHEN m.status IN ('inactive', 'cancelled') THEN NULL
             WHEN m.status = 'active' AND m.starts_on <= CURRENT_DATE AND m.ends_on >= CURRENT_DATE THEN 'active'
             ELSE NULL
           END AS card_status
