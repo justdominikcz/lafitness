@@ -14,6 +14,8 @@ function renderMemberDetail(m){
  $("#memberDetailStatus").classList.toggle("hidden",Boolean(m.is_active));
  const today=new Date().toISOString().slice(0,10),membershipActive=m.membership_status==="active"&&m.starts_on<=today&&m.ends_on>=today;
  const membershipState=membershipActive?"Aktivní permice":m.plan_name?(m.membership_status==="active"&&m.ends_on<today?"Propadlá permice":"Neaktivní permice"):"Bez permice";
+ const membershipBadgeState=membershipActive?"active":(Number(m.memberships_issued||0)>0||Boolean(m.plan_name))?"inactive":"never";
+ const membershipBadge=$("#memberDetailMembershipBadge");membershipBadge.textContent=membershipBadgeState==="active"?"Aktivní permice":membershipBadgeState==="inactive"?"Neaktivní / propadlá permice":"Bez historie permic";membershipBadge.className="member-profile-membership-badge member-profile-membership-"+membershipBadgeState;
  $("#memberDetailMembership").textContent=m.plan_name?m.plan_name+" · "+String(m.starts_on||"").slice(0,10)+" – "+String(m.ends_on||"").slice(0,10)+" · "+membershipState:"Bez vystavené permice";
  $("#memberDetailStats").textContent="Vystavené permice: "+(m.memberships_issued||0)+" · Vstupy: "+(m.visits||0)+" · Útrata: "+Number(m.total_spent||0).toLocaleString("cs-CZ")+" $";
  $("#memberAccountToggle").dataset.id=m.id;
