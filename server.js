@@ -304,14 +304,8 @@ app.post("/api/staff/cashier/transactions",auth,requireStaff,asyncRoute(async(re
    const ends=endsDate.toISOString().slice(0,10);
    const plan=[...new Set(membershipItems)].join(", ");
    const status="active";
-   const old=await client.query("SELECT id FROM memberships WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1 FOR UPDATE",[member.id]);
-   if(old.rowCount){
-    const updated=await client.query("UPDATE memberships SET member_number=$1,plan_name=$2,starts_on=$3,ends_on=$4,status=$5,payment_amount=$6,payment_method=$7,payment_status='recorded',created_by=$8,updated_at=NOW() WHERE id=$9 RETURNING *",[member.card_number,plan,starts,ends,status,amount,method,req.user.id,old.rows[0].id]);
-    membership=updated.rows[0];
-   }else{
-    const inserted=await client.query("INSERT INTO memberships(user_id,member_number,plan_name,starts_on,ends_on,status,payment_amount,payment_method,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *",[member.id,member.card_number,plan,starts,ends,status,amount,method,req.user.id]);
-    membership=inserted.rows[0];
-   }
+   const inserted=await client.query("INSERT INTO memberships(user_id,member_number,plan_name,starts_on,ends_on,status,payment_amount,payment_method,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *",[member.id,member.card_number,plan,starts,ends,status,amount,method,req.user.id]);
+   membership=inserted.rows[0];
    for(const item of membershipItems){
     await client.query("INSERT INTO membership_events(membership_id,user_id,actor_id,event_type,details) VALUES($1,$2,$3,'membership_issued',$4)",[membership.id,member.id,req.user.id,JSON.stringify({planName:item,startsOn:starts,endsOn:ends,paymentAmount:amount,paymentMethod:method,source:"cashier"})]);
    }
