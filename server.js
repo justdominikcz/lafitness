@@ -12,7 +12,7 @@ const PORT=process.env.PORT||3000;
 const SESSION_DAYS=7;
 app.disable("x-powered-by");
 app.set("trust proxy",1);
-app.use(express.json({limit:"20kb"}));
+app.use(express.json({limit:"2200kb"}));
 app.use((req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method)){const origin=req.get("origin");if(origin){try{if(new URL(origin).host!==req.get("host"))return res.status(403).json({error:"Neplatný původ požadavku."})}catch{return res.status(403).json({error:"Neplatný požadavek."})}}}next()});
 const asyncRoute=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 const randomToken=()=>crypto.randomBytes(32).toString("base64url");
@@ -25,7 +25,7 @@ async function passwordVerify(password,stored){try{const [saltHex,keyHex]=stored
 async function migrate(){
  await pool.query(`
  CREATE TABLE IF NOT EXISTS users(id BIGSERIAL PRIMARY KEY,full_name TEXT NOT NULL,email TEXT NOT NULL UNIQUE,phone TEXT NOT NULL DEFAULT '',password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'member' CHECK(role IN ('member','staff','admin')),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),is_active BOOLEAN NOT NULL DEFAULT TRUE);
- ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;
+ ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;\n ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image TEXT;
  ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
  ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
  ALTER TABLE users ADD CONSTRAINT users_role_check CHECK(role IN ('member','staff','management','admin'));
@@ -53,14 +53,14 @@ async function migrate(){
 async function auth(req,res,next){
  const token=req.cookies?.laf_session || (req.get("cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("laf_session="))?.slice("laf_session=".length);
  if(!token)return res.status(401).json({error:"Přihlas se prosím."});
- const result=await pool.query("SELECT u.id,u.full_name,u.email,u.username,u.phone,u.role,u.is_active,u.must_change_password,s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW() AND u.is_active=TRUE",[hashToken(decodeURIComponent(token))]);
+ const result=await pool.query("SELECT u.id,u.full_name,u.email,u.username,u.phone,u.profile_image,u.role,u.is_active,u.must_change_password,s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW() AND u.is_active=TRUE",[hashToken(decodeURIComponent(token))]);
  if(!result.rowCount)return res.status(401).json({error:"Relace vypršela. Přihlas se znovu."});
  req.user=result.rows[0];req.sessionId=req.user.session_id;next();
 }
 const requireStaff=(req,res,next)=>["staff","management","admin"].includes(req.user.role)?next():res.status(403).json({error:"Tato část je pouze pro zaměstnance."});
 const requireManagement=(req,res,next)=>["management","admin"].includes(req.user.role)?next():res.status(403).json({error:"Tato sekce je dostupná pouze managementu a administrátorům."});
 const requireAdmin=(req,res,next)=>req.user.role==="admin"?next():res.status(403).json({error:"Tato akce je pouze pro administrátora."});
-const safeUser=u=>({id:u.id,fullName:u.full_name,email:u.email,username:u.username||null,phone:u.phone,role:u.role,mustChangePassword:u.must_change_password===true});
+const safeUser=u=>({id:u.id,fullName:u.full_name,email:u.email,username:u.username||null,phone:u.phone,profileImage:u.profile_image||null,role:u.role,mustChangePassword:u.must_change_password===true});
 app.use("/api",(req,res,next)=>{if(!pool)return res.status(503).json({error:"Portál čeká na nastavení DATABASE_URL v Renderu."});next()});
 app.get("/healthz",asyncRoute(async(req,res)=>{if(pool)await pool.query("SELECT 1");res.json({ok:true,databaseConfigured,discordBot:{configured:discordBot.configured,connected:discordBot.connected,user:discordBot.user,error:discordBot.error}})}));
 app.post("/api/register",asyncRoute(async(req,res)=>{
@@ -87,6 +87,16 @@ app.post("/api/me/change-password",auth,asyncRoute(async(req,res)=>{
  res.json({message:"Heslo bylo změněno. Nyní můžeš pokračovat."});
 }));
 app.post("/api/logout",auth,asyncRoute(async(req,res)=>{await pool.query("DELETE FROM sessions WHERE id=$1",[req.sessionId]);res.setHeader("Set-Cookie","laf_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0");res.json({ok:true})}));
+app.patch("/api/me/profile",auth,asyncRoute(async(req,res)=>{
+ const fullName=String(req.body.fullName||"").trim(),email=cleanEmail(req.body.email),phone=String(req.body.phone||"").trim();
+ const profileImage=req.body.profileImage===null?null:String(req.body.profileImage||"");
+ if(fullName.length<3||fullName.length>120||!validEmail(email)||phone.length>40)return res.status(400).json({error:"Zkontroluj jméno, e-mail a telefon."});
+ if(profileImage&&(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(profileImage)||profileImage.length>1800000))return res.status(400).json({error:"Profilová fotka musí být PNG, JPG nebo WEBP a mít maximálně 1,3 MB."});
+ const duplicate=await pool.query("SELECT id FROM users WHERE LOWER(email)=LOWER($1) AND id<>$2 LIMIT 1",[email,req.user.id]);
+ if(duplicate.rowCount)return res.status(409).json({error:"Tento e-mail už používá jiný účet."});
+ const updated=await pool.query("UPDATE users SET full_name=$1,email=$2,phone=$3,profile_image=$4 WHERE id=$5 RETURNING id,full_name,email,username,phone,profile_image,role,must_change_password",[fullName,email,phone,profileImage||null,req.user.id]);
+ res.json({user:safeUser(updated.rows[0]),message:"Profil byl aktualizován."});
+}));
 app.get("/api/me",auth,asyncRoute(async(req,res)=>{
  const user=safeUser(req.user);
  const m=await pool.query("SELECT id,member_number,plan_name,starts_on,ends_on,status,payment_amount,payment_method,payment_status FROM memberships WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1",[req.user.id]);
