@@ -25,7 +25,8 @@ async function passwordVerify(password,stored){try{const [saltHex,keyHex]=stored
 async function migrate(){
  await pool.query(`
  CREATE TABLE IF NOT EXISTS users(id BIGSERIAL PRIMARY KEY,full_name TEXT NOT NULL,email TEXT NOT NULL UNIQUE,phone TEXT NOT NULL DEFAULT '',password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'member' CHECK(role IN ('member','staff','admin')),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),is_active BOOLEAN NOT NULL DEFAULT TRUE);
- ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;\n ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image TEXT;
+ ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;
+ ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image TEXT;
  ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
  ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
  ALTER TABLE users ADD CONSTRAINT users_role_check CHECK(role IN ('member','staff','management','admin'));
@@ -47,6 +48,9 @@ async function migrate(){
  CREATE INDEX IF NOT EXISTS memberships_user_idx ON memberships(user_id,created_at DESC);
  CREATE TABLE IF NOT EXISTS membership_events(id BIGSERIAL PRIMARY KEY,membership_id BIGINT NOT NULL REFERENCES memberships(id),user_id BIGINT NOT NULL REFERENCES users(id),actor_id BIGINT NOT NULL REFERENCES users(id),event_type TEXT NOT NULL,details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
  CREATE TABLE IF NOT EXISTS audit_log(id BIGSERIAL PRIMARY KEY,actor_id BIGINT REFERENCES users(id),action TEXT NOT NULL,target_user_id BIGINT REFERENCES users(id),details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+ CREATE TABLE IF NOT EXISTS discord_account_links(user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,discord_user_id TEXT NOT NULL UNIQUE,discord_username TEXT NOT NULL,global_name TEXT,avatar_url TEXT,guild_id TEXT NOT NULL,guild_member BOOLEAN NOT NULL DEFAULT FALSE,role_ids JSONB NOT NULL DEFAULT '[]'::jsonb,linked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+ CREATE TABLE IF NOT EXISTS discord_oauth_states(state_hash TEXT PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires_at TIMESTAMPTZ NOT NULL);
+ DELETE FROM discord_oauth_states WHERE expires_at < NOW();
  `);
  await pool.query("UPDATE users SET email='benjamin.brown@lafitness.ls' WHERE LOWER(full_name)='benjamin brown' AND LOWER(email)='enjamin.rown@lafitness.ls'");
 }
@@ -85,6 +89,46 @@ app.post("/api/me/change-password",auth,asyncRoute(async(req,res)=>{
  await pool.query("UPDATE users SET password_hash=$1,must_change_password=FALSE WHERE id=$2",[hash,req.user.id]);
  await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'password_changed')",[req.user.id]);
  res.json({message:"Heslo bylo změněno. Nyní můžeš pokračovat."});
+}));
+
+const DISCORD_GUILD_ID="1582461304030109718";
+const DISCORD_REDIRECT_URI="https://lafitness.onrender.com/api/auth/discord/callback";
+app.get("/api/auth/discord/start",auth,asyncRoute(async(req,res)=>{
+ if(!process.env.DISCORD_CLIENT_ID||!process.env.DISCORD_CLIENT_SECRET)return res.status(503).json({error:"Discord OAuth2 není kompletně nastavené."});
+ const state=randomToken();
+ await pool.query("INSERT INTO discord_oauth_states(state_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '10 minutes')",[hashToken(state),req.user.id]);
+ const params=new URLSearchParams({client_id:process.env.DISCORD_CLIENT_ID,response_type:"code",redirect_uri:DISCORD_REDIRECT_URI,scope:"identify guilds.members.read",state,prompt:"consent"});
+ res.redirect("https://discord.com/oauth2/authorize?"+params.toString());
+}));
+app.get("/api/auth/discord/callback",asyncRoute(async(req,res)=>{
+ const code=String(req.query.code||""),state=String(req.query.state||"");
+ if(!code||!state)return res.redirect("/portal?discord=error");
+ const pending=await pool.query("DELETE FROM discord_oauth_states WHERE state_hash=$1 AND expires_at>NOW() RETURNING user_id",[hashToken(state)]);
+ if(!pending.rowCount)return res.redirect("/portal?discord=state_error");
+ const userId=pending.rows[0].user_id;
+ const tokenResponse=await fetch("https://discord.com/api/v10/oauth2/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:process.env.DISCORD_CLIENT_ID,client_secret:process.env.DISCORD_CLIENT_SECRET,grant_type:"authorization_code",code,redirect_uri:DISCORD_REDIRECT_URI})});
+ const tokenData=await tokenResponse.json();
+ if(!tokenResponse.ok||!tokenData.access_token){console.error("[Discord OAuth] Token exchange failed:",tokenData.error||tokenResponse.status);return res.redirect("/portal?discord=token_error")}
+ const headers={Authorization:"Bearer "+tokenData.access_token};
+ const userResponse=await fetch("https://discord.com/api/v10/users/@me",{headers});
+ const discordUser=await userResponse.json();
+ if(!userResponse.ok)return res.redirect("/portal?discord=user_error");
+ const memberResponse=await fetch("https://discord.com/api/v10/users/@me/guilds/"+DISCORD_GUILD_ID+"/member",{headers});
+ const guildMember=memberResponse.ok?await memberResponse.json():null;
+ const avatar=discordUser.avatar?"https://cdn.discordapp.com/avatars/"+discordUser.id+"/"+discordUser.avatar+".png?size=128":null;
+ await pool.query("INSERT INTO discord_account_links(user_id,discord_user_id,discord_username,global_name,avatar_url,guild_id,guild_member,role_ids,linked_at,checked_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,NOW(),NOW()) ON CONFLICT(user_id) DO UPDATE SET discord_user_id=EXCLUDED.discord_user_id,discord_username=EXCLUDED.discord_username,global_name=EXCLUDED.global_name,avatar_url=EXCLUDED.avatar_url,guild_id=EXCLUDED.guild_id,guild_member=EXCLUDED.guild_member,role_ids=EXCLUDED.role_ids,linked_at=NOW(),checked_at=NOW()",[userId,discordUser.id,discordUser.username,discordUser.global_name||null,avatar,DISCORD_GUILD_ID,Boolean(guildMember),JSON.stringify(guildMember?.roles||[])]);
+ await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'discord_account_linked',$1)",[userId]);
+ res.redirect("/portal?discord=linked");
+}));
+app.get("/api/me/discord",auth,asyncRoute(async(req,res)=>{
+ const r=await pool.query("SELECT discord_user_id,discord_username,global_name,avatar_url,guild_id,guild_member,role_ids,linked_at,checked_at FROM discord_account_links WHERE user_id=$1",[req.user.id]);
+ if(!r.rowCount)return res.json({linked:false,guildId:DISCORD_GUILD_ID});
+ const x=r.rows[0];res.json({linked:true,discordUserId:x.discord_user_id,username:x.discord_username,globalName:x.global_name,avatarUrl:x.avatar_url,guildId:x.guild_id,guildMember:x.guild_member,roleIds:x.role_ids,linkedAt:x.linked_at,checkedAt:x.checked_at});
+}));
+app.delete("/api/me/discord",auth,asyncRoute(async(req,res)=>{
+ await pool.query("DELETE FROM discord_account_links WHERE user_id=$1",[req.user.id]);
+ await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'discord_account_unlinked',$1)",[req.user.id]);
+ res.json({message:"Discord účet byl odpojen."});
 }));
 app.post("/api/logout",auth,asyncRoute(async(req,res)=>{await pool.query("DELETE FROM sessions WHERE id=$1",[req.sessionId]);res.setHeader("Set-Cookie","laf_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0");res.json({ok:true})}));
 app.patch("/api/me/profile",auth,asyncRoute(async(req,res)=>{
