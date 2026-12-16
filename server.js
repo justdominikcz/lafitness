@@ -34,6 +34,7 @@ async function migrate(){
  CREATE TABLE IF NOT EXISTS users(id BIGSERIAL PRIMARY KEY,full_name TEXT NOT NULL,email TEXT NOT NULL UNIQUE,phone TEXT NOT NULL DEFAULT '',password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'member' CHECK(role IN ('member','staff','admin')),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),is_active BOOLEAN NOT NULL DEFAULT TRUE);
  ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;
  ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image TEXT;
+ ALTER TABLE users ADD COLUMN IF NOT EXISTS manual_benefits JSONB NOT NULL DEFAULT '[]'::jsonb;
  ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
  ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
  ALTER TABLE users ADD CONSTRAINT users_role_check CHECK(role IN ('member','staff','management','admin'));
@@ -216,8 +217,18 @@ app.post("/_admin-setup/:token",asyncRoute(async(req,res)=>{
 }));
 app.get("/api/staff/members",auth,requireStaff,asyncRoute(async(req,res)=>{
  const q=String(req.query.q||"").trim().slice(0,100);
- const r=await pool.query(`SELECT u.id,u.full_name,u.email,u.phone,u.is_active,u.created_at,u.card_number,COALESCE(d.role_ids,'[]'::jsonb) AS discord_role_ids,m.member_number,m.plan_name,m.starts_on,m.ends_on,m.status AS membership_status,(SELECT COUNT(*)::int FROM membership_events me WHERE me.user_id=u.id AND me.event_type='membership_issued') AS memberships_issued,(SELECT COUNT(*)::int FROM member_visits v WHERE v.user_id=u.id) AS visits,(SELECT COALESCE(SUM(ct.amount),0)::numeric(12,2) FROM cashier_transactions ct WHERE ct.user_id=u.id) AS total_spent FROM users u LEFT JOIN discord_account_links d ON d.user_id=u.id LEFT JOIN LATERAL(SELECT * FROM memberships WHERE user_id=u.id ORDER BY created_at DESC LIMIT 1)m ON TRUE WHERE u.role='member' AND ($1='' OR u.full_name ILIKE $2 OR u.email ILIKE $2 OR u.phone ILIKE $2 OR COALESCE(m.member_number,'') ILIKE $2 OR u.card_number ILIKE $2 OR (length($3)>0 AND regexp_replace(COALESCE(u.phone,''),'[^0-9]','','g') ILIKE '%'||$3||'%')) ORDER BY u.created_at DESC LIMIT 100`,[q,q?`%${q}%`:"",q.replace(/\\D/g,"")]);
+ const r=await pool.query(`SELECT u.id,u.full_name,u.email,u.phone,u.is_active,u.created_at,u.card_number,COALESCE(d.role_ids,'[]'::jsonb) AS discord_role_ids,COALESCE(u.manual_benefits,'[]'::jsonb) AS manual_benefits,m.member_number,m.plan_name,m.starts_on,m.ends_on,m.status AS membership_status,(SELECT COUNT(*)::int FROM membership_events me WHERE me.user_id=u.id AND me.event_type='membership_issued') AS memberships_issued,(SELECT COUNT(*)::int FROM member_visits v WHERE v.user_id=u.id) AS visits,(SELECT COALESCE(SUM(ct.amount),0)::numeric(12,2) FROM cashier_transactions ct WHERE ct.user_id=u.id) AS total_spent FROM users u LEFT JOIN discord_account_links d ON d.user_id=u.id LEFT JOIN LATERAL(SELECT * FROM memberships WHERE user_id=u.id ORDER BY created_at DESC LIMIT 1)m ON TRUE WHERE u.role='member' AND ($1='' OR u.full_name ILIKE $2 OR u.email ILIKE $2 OR u.phone ILIKE $2 OR COALESCE(m.member_number,'') ILIKE $2 OR u.card_number ILIKE $2 OR (length($3)>0 AND regexp_replace(COALESCE(u.phone,''),'[^0-9]','','g') ILIKE '%'||$3||'%')) ORDER BY u.created_at DESC LIMIT 100`,[q,q?`%${q}%`:"",q.replace(/\\D/g,"")]);
  res.json({members:r.rows});
+}));
+app.put("/api/staff/members/:id/benefits",auth,requireStaff,asyncRoute(async(req,res)=>{
+ const id=Number(req.params.id);
+ const allowed=["discount10","discount25","discount50","free_entry","law_enforcement"];
+ const benefits=Array.isArray(req.body.benefits)?[...new Set(req.body.benefits.map(String))]:null;
+ if(!Number.isSafeInteger(id)||id<1||!benefits||benefits.some(x=>!allowed.includes(x)))return res.status(400).json({error:"Neplatné výhody profilu."});
+ const r=await pool.query("UPDATE users SET manual_benefits=$1::jsonb WHERE id=$2 AND role='member' RETURNING id,manual_benefits",[JSON.stringify(benefits),id]);
+ if(!r.rowCount)return res.status(404).json({error:"Člen nebyl nalezen."});
+ await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'member_benefits_updated',$2,$3)",[req.user.id,id,JSON.stringify({benefits})]);
+ res.json({benefits:r.rows[0].manual_benefits,message:"Výhody profilu byly uloženy."});
 }));
 app.get("/api/staff/members/:id/memberships",auth,requireStaff,asyncRoute(async(req,res)=>{
  const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Neplatné ID člena."});
