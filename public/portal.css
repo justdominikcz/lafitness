@@ -159,3 +159,10 @@
 .deactivated-notice td{color:#f1f4ff}
 .deactivated-status{color:#ff7777;letter-spacing:.08em}
 .deactivated-notice .portal-submit{width:100%}
+
+/* Full-screen inactive account state */
+.portal-shell:has(.deactivated-mode){max-width:none;width:100%;min-height:calc(100vh - 76px);padding:0 4vw}
+.portal-panel.deactivated-mode{max-width:none;width:100%;min-height:calc(100vh - 76px);margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;display:flex;align-items:center;justify-content:center}
+.deactivated-mode .deactivated-notice{width:100%;min-height:calc(100vh - 110px);margin:0;padding:40px 5vw;border:0;border-radius:0;background:transparent;box-shadow:none;display:flex;align-items:center;justify-content:center;text-align:center}
+.deactivated-mode .deactivated-icon,.deactivated-mode .deactivated-notice>p,.deactivated-mode .deactivated-notice table,.deactivated-mode #backToLogin{display:none!important}
+.deactivated-mode .deactivated-notice h2{margin:0;color:#ff7777;font:900 clamp(42px,8vw,104px)/1.05 Montserrat,Arial,sans-serif;letter-spacing:.025em;text-transform:uppercase;text-shadow:0 8px 36px #ff555522}
