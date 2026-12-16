@@ -4,36 +4,42 @@
 <section id="staffHome" class="la-page"><div class="la-welcome"><div><div class="kicker">LA FITNESS · EMPLOYEE PORTAL</div><h2 id="staffWelcome">Vítej v pracovním portálu.</h2><p>Pracovní přehled na jednom místě.</p></div><div class="la-datebox"><small>DNEŠNÍ DATUM</small><strong id="staffToday"></strong></div></div><div id="adminSummary" class="summary-grid hidden"></div><div class="la-panel"><div class="kicker">RYCHLÝ PŘÍSTUP</div><h3>Můj pracovní prostor</h3><div class="la-shortcuts"><button type="button" data-open-page="members"><b>Členové a permice</b><small>Vyhledávání a aktivace členství</small></button><button type="button" data-open-page="cash"><b>Kasa</b><small>Pokladna a platby</small></button></div></div><div class="la-panel"><div class="kicker">LA FITNESS</div><h3>Vítej v interním portálu</h3><p class="form-note">Vše důležité pro provoz klubu najdeš v nabídce vlevo.</p></div></section>
 <section id="staffMembersPage" class="la-page hidden"><div class="kicker">RECEPCE · ČLENSTVÍ</div><h2>Členové a permice</h2><section id="staffMembersSection" class="staff-section"><div class="staff-tools"><label>Vyhledat člena podle jména, e-mailu nebo telefonu<input id="memberSearch" type="search" placeholder="Zadej jméno, e-mail nebo telefonní číslo"></label><button id="searchMembers" class="portal-submit">Vyhledat</button></div><div id="memberResults" class="member-results"><p class="form-note">Zadej hledaného člena. Zobrazí se pouze registrované členské účty.</p></div><section id="issuePanel" class="issue-panel hidden"><div class="kicker">VYSTAVENÍ PERMICE</div><h3>Aktivace členství</h3><p id="selectedMember"></p><form id="issueForm" class="portal-form grid-form"><label>Typ permice<input name="planName" placeholder="Např. Měsíční členství" required maxlength="80"></label><label>Číslo karty<input id="issueMemberNumber" disabled></label><label>Platnost od<input name="startsOn" type="date" required></label><label>Platnost do<input name="endsOn" type="date" required></label><label>Částka (Kč)<input name="paymentAmount" type="number" min="0" max="1000000" step="1" value="0" required></label><label>Způsob platby<select name="paymentMethod"><option value="cash">Hotově</option><option value="card">Kartou</option><option value="transfer">Převodem</option><option value="other">Jiné</option></select></label><button class="portal-submit wide" type="submit">Vystavit a aktivovat permici <span>↗</span></button></form></section></section></section>
 <section id="staffCashPage" class="la-page hidden"><div class="kicker">RECEPCE · FINANCE</div><h2>Kasa</h2><section id="cashSection" class="issue-panel staff-section">
-<div class="kicker">PROVOZ RECEPCE</div><h3>Pokladna / Kasa</h3>
-<p>Dnešní tržba: <strong id="cashTodayTotal">0 Kč</strong></p>
-<div class="cash-register">
- <div class="cash-register-products">
-  <h4>Produkty a permice</h4>
-  <div class="cash-product-grid">
-   <button type="button" class="cash-product-btn" data-product="Permice typ 1 – měsíční"><strong>Permice typ 1</strong><span>Měsíční</span></button>
-   <button type="button" class="cash-product-btn" data-product="Permice typ 1 – roční"><strong>Permice typ 1</strong><span>Roční</span></button>
-   <button type="button" class="cash-product-btn" data-product="Permice typ 2 – měsíční"><strong>Permice typ 2</strong><span>Měsíční</span></button>
-   <button type="button" class="cash-product-btn" data-product="Permice typ 2 – roční"><strong>Permice typ 2</strong><span>Roční</span></button>
-   <button type="button" class="cash-product-btn" data-product="Permice typ 3 – měsíční"><strong>Permice typ 3</strong><span>Měsíční</span></button>
-   <button type="button" class="cash-product-btn" data-product="Permice typ 3 – roční"><strong>Permice typ 3</strong><span>Roční</span></button>
+<div class="cash-pos-head"><div><div class="kicker">PROVOZ RECEPCE</div><h3>Pokladna / Kasa</h3></div><div class="cash-pos-today"><span>DNEŠNÍ TRŽBA</span><strong id="cashTodayTotal">0 Kč</strong></div></div>
+<div class="cash-pos-layout">
+ <aside class="cash-pos-ticket">
+  <div class="cash-pos-ticket-head"><span>AKTUÁLNÍ ÚČET</span><span id="cashCartCount">0 položek</span></div>
+  <div id="cashCartItems" class="cash-cart-items"><div class="cash-cart-empty">Zatím nebyla vybrána žádná položka.</div></div>
+  <div class="cash-pos-total"><span>Celkem k úhradě</span><strong id="cashCartTotal">0 Kč</strong></div>
+  <div class="cash-pos-client">
+   <h4>Zákazník</h4>
+   <div class="cash-member-search"><input id="cashMemberSearch" type="search" placeholder="Karta / e-mail / telefon" maxlength="160"><button type="button" id="cashMemberSearchBtn" class="cash-search-btn">Hledat</button></div>
+   <div id="cashMemberResults" class="cash-member-results"><p class="form-note">Vyhledej a vyber člena.</p></div>
+   <div id="cashSelectedMember" class="cash-selected-member hidden"></div>
   </div>
- </div>
- <aside class="cash-register-client">
-  <h4>Klient</h4>
-  <label for="cashMemberSearch">Vyhledat klienta</label>
-  <div class="cash-member-search"><input id="cashMemberSearch" type="text" placeholder="Číslo karty, e-mail nebo telefon" maxlength="160"><button type="button" id="cashMemberSearchBtn" class="cash-search-btn">Vyhledat</button></div>
-  <div id="cashMemberResults" class="cash-member-results"><p class="form-note">Vyhledej klienta pro přiřazení nákupu.</p></div>
-  <div id="cashSelectedMember" class="cash-selected-member hidden"></div>
+  <form id="cashierForm" class="cash-pos-checkout">
+   <input name="memberNumber" type="hidden">
+   <input name="description" type="hidden">
+   <label>Částka k úhradě (Kč)<input name="amount" type="number" min="0.01" max="1000000" step="0.01" placeholder="Zadej částku" required></label>
+   <label>Způsob platby<select name="paymentMethod"><option value="cash">Hotově</option><option value="card">Kartou</option><option value="transfer">Převodem</option><option value="other">Jiné</option></select></label>
+   <button class="cash-pay-btn" type="submit">ZAÚČTOVAT PLATBU</button>
+   <button class="cash-clear-btn" type="button" id="cashClearCart">Zrušit účet</button>
+  </form>
+  <div id="cashMessage" class="message" role="status"></div>
  </aside>
+ <section class="cash-pos-catalog">
+  <div class="cash-pos-catalog-head"><div><span>KATALOG</span><h4>Vyber produkt nebo permici</h4></div><span class="cash-pos-hint">Ceny se doplní ručně u platby</span></div>
+  <div class="cash-pos-categories"><button type="button" class="cash-category active" data-category="all">Vše</button><button type="button" class="cash-category" data-category="monthly">Měsíční</button><button type="button" class="cash-category" data-category="yearly">Roční</button></div>
+  <div class="cash-pos-product-grid">
+   <button type="button" class="cash-pos-product" data-product="Permice typ 1 – měsíční" data-kind="monthly"><span class="cash-product-icon">01</span><strong>Permice typ 1</strong><small>Měsíční členství</small></button>
+   <button type="button" class="cash-pos-product" data-product="Permice typ 1 – roční" data-kind="yearly"><span class="cash-product-icon">01</span><strong>Permice typ 1</strong><small>Roční členství</small></button>
+   <button type="button" class="cash-pos-product" data-product="Permice typ 2 – měsíční" data-kind="monthly"><span class="cash-product-icon">02</span><strong>Permice typ 2</strong><small>Měsíční členství</small></button>
+   <button type="button" class="cash-pos-product" data-product="Permice typ 2 – roční" data-kind="yearly"><span class="cash-product-icon">02</span><strong>Permice typ 2</strong><small>Roční členství</small></button>
+   <button type="button" class="cash-pos-product" data-product="Permice typ 3 – měsíční" data-kind="monthly"><span class="cash-product-icon">03</span><strong>Permice typ 3</strong><small>Měsíční členství</small></button>
+   <button type="button" class="cash-pos-product" data-product="Permice typ 3 – roční" data-kind="yearly"><span class="cash-product-icon">03</span><strong>Permice typ 3</strong><small>Roční členství</small></button>
+  </div>
+  <div class="cash-pos-recent"><h4>Poslední transakce</h4><div id="cashTransactions"></div></div>
+ </section>
 </div>
-<form id="cashierForm" class="portal-form grid-form cash-payment-form">
-<input name="memberNumber" type="hidden">
-<label>Vybraný produkt<input name="description" placeholder="Nejprve vyber produkt" readonly required></label>
-<label>Částka (Kč)<input name="amount" type="number" min="0.01" max="1000000" step="0.01" placeholder="Zadej částku" required></label>
-<label>Způsob platby<select name="paymentMethod"><option value="cash">Hotově</option><option value="card">Kartou</option><option value="transfer">Převodem</option><option value="other">Jiné</option></select></label>
-<button class="portal-submit wide" type="submit">Zaevidovat platbu</button>
-</form>
-<div id="cashMessage" class="message" role="status"></div><h3>Poslední transakce</h3><div id="cashTransactions"></div>
-</section></section>
+</section>
 <section id="staffManagementPage" class="la-page hidden"><div class="kicker">VEDENÍ · SPRÁVA TÝMU</div><h2>Management</h2><section id="employeeCreate" class="issue-panel staff-section"><div class="kicker">SPRÁVA TÝMU</div><h3>Uživatelské účty zaměstnanců</h3><p class="form-note">Správa zaměstnanců, jejich pracovních účtů, rolí a přístupových oprávnění. Tato sekce je dostupná pouze managementu a administrátorům.</p><div class="employee-section-title"><span>Nový účet</span><small>Přístup do interního portálu</small></div><form id="employeeForm" class="portal-form grid-form"><label>Jméno a příjmení<input name="fullName" required minlength="3"></label><div class="generated-field"><label>Firemní e-mail</label><output id="generatedEmployeeEmail" class="generated-value">Zobrazí se po zadání jména a příjmení</output><small class="form-note">Automaticky vytvořená adresa ve formátu jmeno.prijmeni@lafitness.ls.</small></div><label>Telefon<input name="phone" type="tel"></label><div class="generated-field"><label>Dočasné heslo</label><output class="generated-value">Vygeneruje se automaticky při vytvoření účtu</output><small class="form-note">Heslo bezpečně vygeneruje server, uloží jeho hash do databáze a zobrazí ho jednorázově po vytvoření účtu.</small></div><label>Role<select name="role"><option value="admin">Administrátor – Správce celého systému</option><option value="management">Management – Management LA Fitness</option><option value="staff">Zaměstnanec – Zaměstnanec LA Fitness</option></select></label><button class="portal-submit wide" type="submit">Vytvořit účet</button></form><div class="employee-section-title employee-list-title"><span>Existující účty</span><small id="employeeCount">Načítání…</small></div><label class="employee-search">Filtrovat zaměstnance<input id="employeeSearch" type="search" placeholder="Hledat podle jména nebo e-mailu"></label><div id="employeeResults" class="member-results"><p class="form-note">Načítání účtů…</p></div><section id="employeeEditPanel" class="issue-panel hidden"><h3>Upravit zaměstnanecký účet</h3><form id="employeeEditForm" class="portal-form grid-form"><input type="hidden" name="id"><label>Jméno a příjmení<input name="fullName" required minlength="3"></label><label>E-mail<input name="email" type="email" required></label><label>Telefon<input name="phone" type="tel"></label><div class="generated-field"><label>Nové heslo</label><output id="employeeResetPassword" class="generated-value">Bez změny</output><button type="button" id="resetEmployeePassword" class="generate-password-btn">Vygenerovat nové dočasné heslo</button><small class="form-note">Heslo se ihned uloží a zaměstnanec si ho při příštím přihlášení změní.</small></div><input type="hidden" name="password"><label>Role<select name="role"><option value="admin">Administrátor – Správce celého systému</option><option value="management">Management – Management LA Fitness</option><option value="staff">Zaměstnanec – Zaměstnanec LA Fitness</option></select></label><label>Stav účtu<select name="isActive"><option value="true">Aktivní</option><option value="false">Deaktivovaný</option></select></label><button class="portal-submit wide" type="submit">Uložit změny</button><button type="button" id="cancelEmployeeEdit" class="cancel-edit-btn wide">Zrušit úpravy</button></form></section></section></section>
 </div></div></section><div id="globalMessage" class="message" role="status"></div></main><footer class="portal-footer">© <span id="year"></span> LA Fitness · Tvoje cesta. Tvoje tempo.</footer><div id="forcePasswordView" class="password-overlay hidden"><form id="forcePasswordForm" class="password-dialog"><div class="kicker">ZABEZPEČENÍ ÚČTU</div><h2>Změna dočasného hesla</h2><p>Pro pokračování si nastav vlastní heslo. Dočasné heslo poté přestane platit.</p><label>Nové heslo<input name="password" type="password" minlength="12" autocomplete="new-password" required></label><label>Potvrzení nového hesla<input name="confirmPassword" type="password" minlength="12" autocomplete="new-password" required></label><button class="portal-submit" type="submit">Uložit nové heslo</button><p id="forcePasswordMessage" class="form-note"></p></form></div><script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script><script src="/portal.js?v=20261216-deactivated5"></script></body></html>
