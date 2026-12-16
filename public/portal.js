@@ -9,9 +9,12 @@ function renderMemberDetail(m){
  $("#memberDetailEmail").textContent=m.email||"—";
  $("#memberDetailPhone").textContent=m.phone||"Telefon nebyl vyplněn";
  $("#memberDetailCard").textContent=m.card_number||"—";
- $("#memberDetailStatus").textContent=m.is_active?"Aktivní účet":"Účet je deaktivovaný";
- $("#memberDetailStatus").className=m.is_active?"account-active":"account-inactive";
- $("#memberDetailMembership").textContent=m.plan_name?m.plan_name+" · "+String(m.starts_on||"").slice(0,10)+" – "+String(m.ends_on||"").slice(0,10)+" · "+(m.membership_status||""):"Bez vystavené permice";
+ $("#memberDetailStatus").textContent="Účet je deaktivovaný";
+ $("#memberDetailStatus").className="account-inactive";
+ $("#memberDetailStatus").classList.toggle("hidden",Boolean(m.is_active));
+ const today=new Date().toISOString().slice(0,10),membershipActive=m.membership_status==="active"&&m.starts_on<=today&&m.ends_on>=today;
+ const membershipState=membershipActive?"Aktivní permice":m.plan_name?(m.membership_status==="active"&&m.ends_on<today?"Propadlá permice":"Neaktivní permice"):"Bez permice";
+ $("#memberDetailMembership").textContent=m.plan_name?m.plan_name+" · "+String(m.starts_on||"").slice(0,10)+" – "+String(m.ends_on||"").slice(0,10)+" · "+membershipState:"Bez vystavené permice";
  $("#memberDetailStats").textContent="Vystavené permice: "+(m.memberships_issued||0)+" · Vstupy: "+(m.visits||0)+" · Útrata: "+Number(m.total_spent||0).toLocaleString("cs-CZ")+" $";
  $("#memberAccountToggle").dataset.id=m.id;
  $("#memberAccountToggle").dataset.active=String(m.is_active);
