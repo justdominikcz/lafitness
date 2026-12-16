@@ -22,3 +22,26 @@
 .cash-product-btn{min-height:44px;padding:10px 12px;border:1px solid rgba(255,196,0,.65);border-radius:7px;background:rgba(255,196,0,.07);color:#ffd02a;font:inherit;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s}
 .cash-product-btn:hover,.cash-product-btn.selected{background:#ffc400;color:#07102c;border-color:#ffc400}
 @media(max-width:700px){.cash-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Pokladna – dvousloupcové POS rozhraní */
+.cash-register{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.9fr);gap:16px;margin:18px 0}
+.cash-register-products,.cash-register-client{padding:18px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.025);min-width:0}
+.cash-register h4{margin:0 0 14px;font-size:15px}
+.cash-product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cash-product-btn{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;min-height:84px;padding:14px;border:1px solid rgba(255,196,0,.5);border-radius:8px;background:rgba(255,196,0,.055);color:#ffd02a;text-align:left;cursor:pointer;font:inherit}
+.cash-product-btn strong{font-size:14px}.cash-product-btn span{font-size:12px;color:#c5cce0}
+.cash-product-btn:hover,.cash-product-btn.selected{background:#ffc400;color:#07102c;border-color:#ffc400}
+.cash-product-btn.selected span,.cash-product-btn:hover span{color:#07102c}
+.cash-register-client label{display:block;margin:0 0 7px;font-size:12px;font-weight:700}
+.cash-member-search{display:flex;gap:8px}
+.cash-member-search input{flex:1;min-width:0}
+.cash-search-btn,.cash-member-result button{border:1px solid #ffc400;border-radius:6px;padding:0 14px;background:#ffc400;color:#07102c;font-weight:800;cursor:pointer}
+.cash-member-results{margin-top:12px;display:grid;gap:8px}
+.cash-member-result{display:flex;flex-direction:column;gap:5px;width:100%;padding:12px;text-align:left;border:1px solid rgba(255,255,255,.14);border-radius:7px;background:rgba(255,255,255,.035);color:#f5f7ff;cursor:pointer}
+.cash-member-result:hover{border-color:#ffc400}
+.cash-member-result small,.cash-selected-member small{color:#aab3cd;font-size:11px}
+.cash-selected-member{margin-top:12px;padding:13px;border:1px solid rgba(40,200,130,.4);border-radius:7px;background:rgba(40,200,130,.07);display:flex;flex-direction:column;gap:6px}
+.cash-selected-member button{align-self:flex-start;margin-top:5px;border:0;background:transparent;color:#ffd02a;text-decoration:underline;cursor:pointer}
+.cash-payment-form{margin-top:14px}
+@media(max-width:850px){.cash-register{grid-template-columns:1fr}}
+@media(max-width:520px){.cash-product-grid{grid-template-columns:1fr}.cash-member-search{flex-direction:column}.cash-search-btn{min-height:42px}}
