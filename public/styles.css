@@ -101,3 +101,23 @@
 .cash-product-price{margin-top:3px;color:#ffc400;font-size:15px;font-weight:900;letter-spacing:.02em}
 .cash-pos-product:hover .cash-product-price,.cash-pos-product.selected .cash-product-price{color:#ffdc62}
 .cash-pos-checkout input[readonly]{color:#ffc400;font-weight:900;font-size:16px;cursor:not-allowed;background:#111b36}
+
+
+/* Compact, readable membership check in the cashier */
+.cash-selected-member{gap:10px;padding:12px}
+.cash-selected-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.cash-selected-identity{display:flex;flex-direction:column;gap:4px;min-width:0}
+.cash-selected-identity strong{font-size:13px;color:#f5f7ff}
+.cash-selected-identity small{overflow-wrap:anywhere}
+.cash-selected-member .cash-remove-member{margin:0;padding:2px 0;color:#aab3cd;font-size:11px;text-decoration:none}
+.cash-membership-check{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding-top:9px;border-top:1px solid rgba(255,255,255,.1)}
+.cash-membership-caption{font-size:9px;letter-spacing:.09em;font-weight:800;color:#aab3cd}
+.cash-membership-pill{display:inline-flex;align-items:center;border-radius:20px;padding:4px 9px;font-size:10px;font-weight:800}
+.cash-membership-pill.is-active{background:rgba(40,200,130,.14);color:#53dfa2}
+.cash-membership-pill.is-inactive{background:rgba(255,110,125,.13);color:#ff8795}
+.cash-selected-member .cash-membership-toggle{margin:0;padding:3px 0;font-size:10px;text-decoration:none}
+.cash-membership-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;padding:10px;border:1px solid rgba(255,255,255,.1);border-radius:6px;background:rgba(4,12,32,.45)}
+.cash-membership-details>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.cash-membership-details small{font-size:9px;letter-spacing:.06em;font-weight:800;color:#8996b6}
+.cash-membership-details strong{font-size:11px;color:#f5f7ff;overflow-wrap:anywhere}
+.cash-membership-details p{grid-column:1/-1;margin:0;font-size:11px;color:#ff8795}
