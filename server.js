@@ -116,7 +116,17 @@ app.get("/api/auth/discord/callback",asyncRoute(async(req,res)=>{
  const memberResponse=await fetch("https://discord.com/api/v10/users/@me/guilds/"+DISCORD_GUILD_ID+"/member",{headers});
  const guildMember=memberResponse.ok?await memberResponse.json():null;
  const avatar=discordUser.avatar?"https://cdn.discordapp.com/avatars/"+discordUser.id+"/"+discordUser.avatar+".png?size=128":null;
+ let importedAvatar=null;
+ if(avatar){
+  try{
+   const imageResponse=await fetch(avatar);
+   const imageType=(imageResponse.headers.get("content-type")||"").split(";")[0].toLowerCase();
+   const imageBuffer=Buffer.from(await imageResponse.arrayBuffer());
+   if(imageResponse.ok&&["image/png","image/jpeg","image/webp"].includes(imageType)&&imageBuffer.length<=1300000)importedAvatar="data:"+imageType+";base64,"+imageBuffer.toString("base64");
+  }catch(error){console.error("[Discord] Avatar import failed:",error.message)}
+ }
  await pool.query("INSERT INTO discord_account_links(user_id,discord_user_id,discord_username,global_name,avatar_url,guild_id,guild_member,role_ids,linked_at,checked_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,NOW(),NOW()) ON CONFLICT(user_id) DO UPDATE SET discord_user_id=EXCLUDED.discord_user_id,discord_username=EXCLUDED.discord_username,global_name=EXCLUDED.global_name,avatar_url=EXCLUDED.avatar_url,guild_id=EXCLUDED.guild_id,guild_member=EXCLUDED.guild_member,role_ids=EXCLUDED.role_ids,linked_at=NOW(),checked_at=NOW()",[userId,discordUser.id,discordUser.username,discordUser.global_name||null,avatar,DISCORD_GUILD_ID,Boolean(guildMember),JSON.stringify(guildMember?.roles||[])]);
+ if(importedAvatar)await pool.query("UPDATE users SET profile_image=$1 WHERE id=$2",[importedAvatar,userId]);
  await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'discord_account_linked',$1)",[userId]);
  res.redirect("/portal?discord=linked");
 }));
@@ -124,6 +134,19 @@ app.get("/api/me/discord",auth,asyncRoute(async(req,res)=>{
  const r=await pool.query("SELECT discord_user_id,discord_username,global_name,avatar_url,guild_id,guild_member,role_ids,linked_at,checked_at FROM discord_account_links WHERE user_id=$1",[req.user.id]);
  if(!r.rowCount)return res.json({linked:false,guildId:DISCORD_GUILD_ID});
  const x=r.rows[0];
+ let profileImageResult=await pool.query("SELECT profile_image FROM users WHERE id=$1",[req.user.id]);
+ let profileImage=profileImageResult.rows[0]?.profile_image||null;
+ if(!profileImage&&x.avatar_url){
+  try{
+   const imageResponse=await fetch(x.avatar_url);
+   const imageType=(imageResponse.headers.get("content-type")||"").split(";")[0].toLowerCase();
+   const imageBuffer=Buffer.from(await imageResponse.arrayBuffer());
+   if(imageResponse.ok&&["image/png","image/jpeg","image/webp"].includes(imageType)&&imageBuffer.length<=1300000){
+    profileImage="data:"+imageType+";base64,"+imageBuffer.toString("base64");
+    await pool.query("UPDATE users SET profile_image=$1 WHERE id=$2 AND profile_image IS NULL",[profileImage,req.user.id]);
+   }
+  }catch(error){console.error("[Discord] Automatic avatar import failed:",error.message)}
+ }
  let roleNames=[];
  if(x.guild_member&&process.env.DISCORD_BOT_TOKEN){
   try{
@@ -135,7 +158,7 @@ app.get("/api/me/discord",auth,asyncRoute(async(req,res)=>{
    }else console.error("[Discord] Role name lookup failed:",rolesResponse.status);
   }catch(error){console.error("[Discord] Role name lookup failed:",error.message)}
  }
- res.json({linked:true,username:x.discord_username,globalName:x.global_name,avatarUrl:x.avatar_url,guildMember:x.guild_member,roleNames,linkedAt:x.linked_at,checkedAt:x.checked_at});
+ res.json({linked:true,username:x.discord_username,globalName:x.global_name,avatarUrl:x.avatar_url,profileImage,guildMember:x.guild_member,roleNames,linkedAt:x.linked_at,checkedAt:x.checked_at});
 }));
 app.delete("/api/me/discord",auth,asyncRoute(async(req,res)=>{
  await pool.query("DELETE FROM discord_account_links WHERE user_id=$1",[req.user.id]);
