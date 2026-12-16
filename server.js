@@ -53,6 +53,8 @@ async function migrate(){
  UPDATE cashier_transactions SET payment_method='invoice' WHERE payment_method<>'invoice';
  ALTER TABLE cashier_transactions ADD CONSTRAINT cashier_transactions_payment_method_check CHECK(payment_method IN ('invoice'));
  CREATE INDEX IF NOT EXISTS cashier_transactions_user_idx ON cashier_transactions(user_id,created_at DESC);
+ ALTER TABLE memberships DROP CONSTRAINT IF EXISTS memberships_member_number_key;
+ CREATE INDEX IF NOT EXISTS memberships_member_number_idx ON memberships(member_number);
  CREATE INDEX IF NOT EXISTS memberships_user_idx ON memberships(user_id,created_at DESC);
  CREATE TABLE IF NOT EXISTS membership_events(id BIGSERIAL PRIMARY KEY,membership_id BIGINT NOT NULL REFERENCES memberships(id),user_id BIGINT NOT NULL REFERENCES users(id),actor_id BIGINT NOT NULL REFERENCES users(id),event_type TEXT NOT NULL,details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
  CREATE TABLE IF NOT EXISTS audit_log(id BIGSERIAL PRIMARY KEY,actor_id BIGINT REFERENCES users(id),action TEXT NOT NULL,target_user_id BIGINT REFERENCES users(id),details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
