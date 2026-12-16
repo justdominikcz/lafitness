@@ -102,7 +102,7 @@ if (!state.configured) {
               if (error.code !== 10008) throw error;
               return null;
             });
-            if (oldMessage) await oldMessage.delete();
+            if (oldMessage) await oldMessage.delete().catch(error => { if (error.code !== 10008) throw error; });
           }
         } catch (error) {
           console.error("[Discord] Could not remove stale membership card post:", error.message);
@@ -125,7 +125,7 @@ if (!state.configured) {
               if (error.code !== 10008) throw error;
               return null;
             });
-            if (oldMessage) await oldMessage.delete();
+            if (oldMessage) await oldMessage.delete().catch(error => { if (error.code !== 10008) throw error; });
             await pool.query("DELETE FROM discord_membership_card_posts WHERE user_id = $1", [member.user_id]);
           }
           continue;
@@ -140,7 +140,7 @@ if (!state.configured) {
             if (error.code !== 10008) throw error;
             return null;
           });
-          if (oldMessage) await oldMessage.delete();
+          if (oldMessage) await oldMessage.delete().catch(error => { if (error.code !== 10008) throw error; });
         }
 
         const targetChannel = await client.channels.fetch(targetChannelId);
