@@ -39,6 +39,8 @@ async function migrate(){
  CREATE TABLE IF NOT EXISTS member_visits(id BIGSERIAL PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,staff_id BIGINT REFERENCES users(id) ON DELETE SET NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
  CREATE INDEX IF NOT EXISTS member_visits_user_idx ON member_visits(user_id,created_at DESC);
  CREATE TABLE IF NOT EXISTS cashier_transactions(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,member_name TEXT NOT NULL DEFAULT '',description TEXT NOT NULL,amount NUMERIC(10,2) NOT NULL,payment_method TEXT NOT NULL CHECK(payment_method IN ('cash','card','transfer','other')),staff_id BIGINT REFERENCES users(id) ON DELETE SET NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+ ALTER TABLE cashier_transactions DROP CONSTRAINT IF EXISTS cashier_transactions_payment_method_check;
+ ALTER TABLE cashier_transactions ADD CONSTRAINT cashier_transactions_payment_method_check CHECK(payment_method IN ('invoice'));
  CREATE INDEX IF NOT EXISTS cashier_transactions_user_idx ON cashier_transactions(user_id,created_at DESC);
  CREATE INDEX IF NOT EXISTS memberships_user_idx ON memberships(user_id,created_at DESC);
  CREATE TABLE IF NOT EXISTS membership_events(id BIGSERIAL PRIMARY KEY,membership_id BIGINT NOT NULL REFERENCES memberships(id),user_id BIGINT NOT NULL REFERENCES users(id),actor_id BIGINT NOT NULL REFERENCES users(id),event_type TEXT NOT NULL,details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
@@ -156,8 +158,8 @@ app.post("/api/staff/members/:id/check-in",auth,requireStaff,asyncRoute(async(re
  res.status(201).json({message:"Vstup byl zaznamenán.",visits:count.rows[0].visits});
 }));
 app.post("/api/staff/cashier/transactions",auth,requireStaff,asyncRoute(async(req,res)=>{
- const memberNumber=String(req.body.memberNumber||"").trim(),description=String(req.body.description||"").trim(),amount=Number(req.body.amount),method=String(req.body.paymentMethod||"cash");
- if(!description||description.length>160||!Number.isFinite(amount)||amount<=0||amount>1000000||!["cash","card","transfer","other"].includes(method))return res.status(400).json({error:"Zkontroluj popis, částku a způsob platby."});
+ const memberNumber=String(req.body.memberNumber||"").trim(),description=String(req.body.description||"").trim(),amount=Number(req.body.amount),method="invoice";
+ if(!description||description.length>160||!Number.isFinite(amount)||amount<=0||amount>1000000)return res.status(400).json({error:"Zkontroluj popis a částku."});
  let member=null;if(memberNumber){const digits=memberNumber.replace(/\\D/g,"");const r=await pool.query("SELECT id,full_name FROM users WHERE role='member' AND is_active=TRUE AND (card_number=$1 OR LOWER(email)=LOWER($1) OR ($2<>'' AND regexp_replace(COALESCE(phone,''),'[^0-9]','','g')=$2)) ORDER BY CASE WHEN card_number=$1 THEN 0 WHEN LOWER(email)=LOWER($1) THEN 1 ELSE 2 END LIMIT 2",[memberNumber,digits]);if(!r.rowCount)return res.status(404).json({error:"Aktivní člen s tímto číslem karty, e-mailem nebo telefonem nebyl nalezen."});if(r.rowCount>1)return res.status(409).json({error:"Podle tohoto telefonu bylo nalezeno více členů. Použij e-mail nebo číslo karty."});member=r.rows[0]}
  const userId=member?.id||null;
  const result=await pool.query("INSERT INTO cashier_transactions(user_id,member_name,description,amount,payment_method,staff_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,member_name,description,amount,payment_method,created_at",[userId,member?.full_name||"Nezařazený prodej",description,amount,method,req.user.id]);
