@@ -113,3 +113,11 @@
 .card-barcode-wrap strong{display:block;width:100%;text-align:center;font:800 12px "DM Sans",Arial;letter-spacing:.3em;color:#06164d;line-height:1.2}
 .staff-member-barcode{display:block;width:155px;height:34px;margin-top:8px;padding:3px 6px;background:#fff;border-radius:3px}
 @media(max-width:600px){.card-barcode-wrap{padding:8px 10px 6px}.card-barcode-wrap svg{height:58px}.staff-member-barcode{width:140px}}
+
+/* Minimal reverse-side membership card: barcode and card number only */
+.membership-card{position:relative;overflow:hidden;max-width:600px;min-height:230px;padding:24px;border-radius:14px;background:linear-gradient(125deg,#0b2b83 0%,#06164d 55%,#0a1c59 100%);border:1px solid #ffc40075;box-shadow:0 22px 60px #0005;display:flex;flex-direction:column;justify-content:center}
+.card-back-accent{position:absolute;left:0;right:0;top:0;height:32px;background:linear-gradient(90deg,#06164d,#102b79 55%,#06164d);border-bottom:1px solid #ffffff12}
+.card-barcode-wrap{position:relative;align-self:stretch;display:grid;grid-template-columns:1fr;justify-items:center;gap:8px;width:100%;box-sizing:border-box;margin:18px 0 0;padding:12px 16px 9px;background:#fff;border-radius:5px;min-width:0}
+.card-barcode-wrap svg{display:block;width:100%;height:78px;max-width:none}
+.card-barcode-wrap strong{display:block;width:100%;text-align:center;font:800 13px "DM Sans",Arial;letter-spacing:.34em;color:#06164d;line-height:1.2}
+@media(max-width:600px){.membership-card{min-height:190px;padding:18px}.card-barcode-wrap{padding:9px 10px 7px}.card-barcode-wrap svg{height:62px}}
