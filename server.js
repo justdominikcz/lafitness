@@ -6,6 +6,7 @@ const {promisify}=require("util");
 const {Pool}=require("pg");
 const scrypt=promisify(crypto.scrypt);
 const app=express();
+const discordBot=require("./bot");
 const databaseConfigured=Boolean(process.env.DATABASE_URL);const pool=databaseConfigured?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?.includes("render.com")?{rejectUnauthorized:false}:undefined}):null;
 const PORT=process.env.PORT||3000;
 const SESSION_DAYS=7;
@@ -61,7 +62,7 @@ const requireManagement=(req,res,next)=>["management","admin"].includes(req.user
 const requireAdmin=(req,res,next)=>req.user.role==="admin"?next():res.status(403).json({error:"Tato akce je pouze pro administrátora."});
 const safeUser=u=>({id:u.id,fullName:u.full_name,email:u.email,username:u.username||null,phone:u.phone,role:u.role,mustChangePassword:u.must_change_password===true});
 app.use("/api",(req,res,next)=>{if(!pool)return res.status(503).json({error:"Portál čeká na nastavení DATABASE_URL v Renderu."});next()});
-app.get("/healthz",asyncRoute(async(req,res)=>{if(pool)await pool.query("SELECT 1");res.json({ok:true,databaseConfigured})}));
+app.get("/healthz",asyncRoute(async(req,res)=>{if(pool)await pool.query("SELECT 1");res.json({ok:true,databaseConfigured,discordBot:{configured:discordBot.configured,connected:discordBot.connected,user:discordBot.user,error:discordBot.error}})}));
 app.post("/api/register",asyncRoute(async(req,res)=>{
  const fullName=String(req.body.fullName||"").trim(),nameParts=fullName.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),email=cleanEmail(req.body.email),phone=String(req.body.phone||"").trim(),password=String(req.body.password||"");
  if(fullName.length<3||fullName.length>120||nameParts.length<2||!validEmail(email)||email.length>254||password.length<10||password.length>128||phone.length>40)return res.status(400).json({error:"Vyplň jméno, platný e-mail a heslo o délce alespoň 10 znaků."});
