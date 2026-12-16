@@ -123,7 +123,19 @@ app.get("/api/auth/discord/callback",asyncRoute(async(req,res)=>{
 app.get("/api/me/discord",auth,asyncRoute(async(req,res)=>{
  const r=await pool.query("SELECT discord_user_id,discord_username,global_name,avatar_url,guild_id,guild_member,role_ids,linked_at,checked_at FROM discord_account_links WHERE user_id=$1",[req.user.id]);
  if(!r.rowCount)return res.json({linked:false,guildId:DISCORD_GUILD_ID});
- const x=r.rows[0];res.json({linked:true,discordUserId:x.discord_user_id,username:x.discord_username,globalName:x.global_name,avatarUrl:x.avatar_url,guildId:x.guild_id,guildMember:x.guild_member,roleIds:x.role_ids,linkedAt:x.linked_at,checkedAt:x.checked_at});
+ const x=r.rows[0];
+ let roleNames=[];
+ if(x.guild_member&&process.env.DISCORD_BOT_TOKEN){
+  try{
+   const rolesResponse=await fetch("https://discord.com/api/v10/guilds/"+DISCORD_GUILD_ID+"/roles",{headers:{Authorization:"Bot "+process.env.DISCORD_BOT_TOKEN}});
+   if(rolesResponse.ok){
+    const guildRoles=await rolesResponse.json();
+    const memberRoleIds=Array.isArray(x.role_ids)?x.role_ids:[];
+    roleNames=guildRoles.filter(role=>memberRoleIds.includes(role.id)&&role.name!=="@everyone").map(role=>role.name);
+   }else console.error("[Discord] Role name lookup failed:",rolesResponse.status);
+  }catch(error){console.error("[Discord] Role name lookup failed:",error.message)}
+ }
+ res.json({linked:true,username:x.discord_username,globalName:x.global_name,avatarUrl:x.avatar_url,guildMember:x.guild_member,roleNames,linkedAt:x.linked_at,checkedAt:x.checked_at});
 }));
 app.delete("/api/me/discord",auth,asyncRoute(async(req,res)=>{
  await pool.query("DELETE FROM discord_account_links WHERE user_id=$1",[req.user.id]);
