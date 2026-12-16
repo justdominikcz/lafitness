@@ -69,7 +69,7 @@ app.post("/api/login",asyncRoute(async(req,res)=>{
  const identifier=String(req.body.identifier||req.body.email||"").trim().toLowerCase(),password=String(req.body.password||"");
  const r=await pool.query("SELECT * FROM users WHERE LOWER(email)=$1 OR LOWER(username)=$1 LIMIT 1",[identifier]);
  if(!r.rowCount||!(await passwordVerify(password,r.rows[0].password_hash)))return res.status(401).json({error:"Nesprávný e-mail nebo heslo."});
- if(!r.rows[0].is_active)return res.status(403).json({error:"Váš účet je deaktivovaný. Přihlášení není možné. Kontaktujte recepci nebo vedení LA Fitness."});
+ if(!r.rows[0].is_active){await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'inactive_login_attempt')",[r.rows[0].id]);return res.json({accountDeactivated:true,message:"Tento účet je deaktivovaný."});}
  const token=randomToken();await pool.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')",[r.rows[0].id,hashToken(token)]);
  res.setHeader("Set-Cookie",`laf_session=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_DAYS*86400}`);
  await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'login')",[r.rows[0].id]);res.json({user:safeUser(r.rows[0]),mustChangePassword:r.rows[0].must_change_password===true});
