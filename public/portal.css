@@ -130,6 +130,6 @@
 @media(max-width:600px){.membership-card{min-height:250px;padding:18px}.card-barcode-band{width:calc(100% + 36px);margin:12px -18px 10px;padding:8px 14px 7px}.card-barcode-band svg{height:60px}}
 
 /* Give the member area a little breathing room from the viewport edges */
-#memberView{width:100%;max-width:none;padding:0 20px 28px;box-sizing:border-box}
+#memberView{width:100%;max-width:none;padding:0 32px 28px 40px;box-sizing:border-box}
 #memberView .membership-card,#memberView .dash-info{margin-left:0}
-@media(max-width:600px){#memberView{padding-left:16px;padding-right:16px}}
+@media(max-width:600px){#memberView{padding-left:20px;padding-right:16px}}
