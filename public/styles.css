@@ -96,3 +96,8 @@
 .cash-recent-row>strong{color:#ffc400;white-space:nowrap}
 @media(max-width:1050px){.cash-pos-layout{grid-template-columns:1fr}.cash-pos-ticket{order:2}.cash-pos-catalog{order:1}}
 @media(max-width:650px){.cash-pos-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cash-pos-head{align-items:flex-start}.cash-pos-hint{display:none}}
+
+
+.cash-product-price{margin-top:3px;color:#ffc400;font-size:15px;font-weight:900;letter-spacing:.02em}
+.cash-pos-product:hover .cash-product-price,.cash-pos-product.selected .cash-product-price{color:#ffdc62}
+.cash-pos-checkout input[readonly]{color:#ffc400;font-weight:900;font-size:16px;cursor:not-allowed;background:#111b36}
