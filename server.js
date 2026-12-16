@@ -40,6 +40,7 @@ async function migrate(){
  CREATE INDEX IF NOT EXISTS member_visits_user_idx ON member_visits(user_id,created_at DESC);
  CREATE TABLE IF NOT EXISTS cashier_transactions(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,member_name TEXT NOT NULL DEFAULT '',description TEXT NOT NULL,amount NUMERIC(10,2) NOT NULL,payment_method TEXT NOT NULL CHECK(payment_method IN ('cash','card','transfer','other')),staff_id BIGINT REFERENCES users(id) ON DELETE SET NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
  ALTER TABLE cashier_transactions DROP CONSTRAINT IF EXISTS cashier_transactions_payment_method_check;
+ UPDATE cashier_transactions SET payment_method='invoice' WHERE payment_method<>'invoice';
  ALTER TABLE cashier_transactions ADD CONSTRAINT cashier_transactions_payment_method_check CHECK(payment_method IN ('invoice'));
  CREATE INDEX IF NOT EXISTS cashier_transactions_user_idx ON cashier_transactions(user_id,created_at DESC);
  CREATE INDEX IF NOT EXISTS memberships_user_idx ON memberships(user_id,created_at DESC);
