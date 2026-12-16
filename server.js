@@ -162,7 +162,7 @@ app.post("/api/staff/members/:id/check-in",auth,requireStaff,asyncRoute(async(re
 app.post("/api/staff/cashier/transactions",auth,requireStaff,asyncRoute(async(req,res)=>{
  const memberNumber=String(req.body.memberNumber||"").trim(),description=String(req.body.description||"").trim(),amount=Number(req.body.amount),method="invoice";
  if(!description||description.length>160||!Number.isFinite(amount)||amount<=0||amount>1000000)return res.status(400).json({error:"Zkontroluj popis a částku."});
- const membershipItems=description.split(",").map(x=>x.trim()).filter(x=>/^Permice typ [1-3]\s*[–-]\s*(měsíční|roční)$/i.test(x));
+ const membershipItems=description.split(",").map(x=>x.trim()).filter(x=>/^Permice typ [1-3]\s*[–-]\s*(týdenní|měsíční|2 měsíce|3 měsíce|roční)$/i.test(x));
  let member=null;
  if(memberNumber){
   const digits=memberNumber.replace(/\D/g,"");
@@ -178,10 +178,13 @@ app.post("/api/staff/cashier/transactions",auth,requireStaff,asyncRoute(async(re
   let membership=null;
   if(member&&membershipItems.length){
    const starts=new Date().toISOString().slice(0,10);
-   const hasYear=membershipItems.some(x=>/roční$/i.test(x));
+   const durationDays=membershipItems.reduce((max,item)=>{
+    const value=item.toLowerCase();
+    const days=value.endsWith("týdenní")?7:value.endsWith("2 měsíce")?60:value.endsWith("3 měsíce")?90:value.endsWith("roční")?365:30;
+    return Math.max(max,days);
+   },0);
    const endsDate=new Date(starts+"T00:00:00.000Z");
-   if(hasYear)endsDate.setUTCFullYear(endsDate.getUTCFullYear()+1);else endsDate.setUTCMonth(endsDate.getUTCMonth()+1);
-   endsDate.setUTCDate(endsDate.getUTCDate()-1);
+   endsDate.setUTCDate(endsDate.getUTCDate()+durationDays-1);
    const ends=endsDate.toISOString().slice(0,10);
    const plan=[...new Set(membershipItems)].join(", ");
    const status="active";
