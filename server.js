@@ -237,6 +237,22 @@ app.get("/api/staff/members/:id/memberships",auth,requireStaff,asyncRoute(async(
  const events=await pool.query("SELECT id,membership_id,event_type,details,created_at FROM membership_events WHERE user_id=$1 ORDER BY created_at DESC",[id]);
  res.json({memberships:rows.rows,events:events.rows});
 }));
+app.post("/api/staff/members/:id/memberships/:membershipId/cancel",auth,requireStaff,asyncRoute(async(req,res)=>{
+ const userId=Number(req.params.id),membershipId=Number(req.params.membershipId);
+ if(!Number.isSafeInteger(userId)||userId<1||!Number.isSafeInteger(membershipId)||membershipId<1)return res.status(400).json({error:"Neplatný účet nebo permice."});
+ const client=await pool.connect();
+ try{
+  await client.query("BEGIN");
+  const m=await client.query("SELECT id,user_id,plan_name,status,starts_on,ends_on FROM memberships WHERE id=$1 AND user_id=$2 FOR UPDATE",[membershipId,userId]);
+  if(!m.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"Permice nebyla nalezena."});}
+  if(m.rows[0].status!=="active"){await client.query("ROLLBACK");return res.status(409).json({error:"Tato permice už není aktivní."});}
+  const updated=await client.query("UPDATE memberships SET status='cancelled',updated_at=NOW() WHERE id=$1 RETURNING *",[membershipId]);
+  await client.query("INSERT INTO membership_events(membership_id,user_id,actor_id,event_type,details) VALUES($1,$2,$3,'membership_cancelled',$4)",[membershipId,userId,req.user.id,JSON.stringify({planName:m.rows[0].plan_name,startsOn:String(m.rows[0].starts_on).slice(0,10),endsOn:String(m.rows[0].ends_on).slice(0,10),reason:"Předčasně zrušeno zaměstnancem"})]);
+  await client.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'membership_cancelled',$2,$3)",[req.user.id,userId,JSON.stringify({membershipId,planName:m.rows[0].plan_name})]);
+  await client.query("COMMIT");
+  res.json({membership:updated.rows[0],message:"Permice byla předčasně zrušena."});
+ }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
+}));
 app.patch("/api/staff/members/:id/status",auth,requireStaff,asyncRoute(async(req,res)=>{
  const id=Number(req.params.id),active=req.body.isActive===true;
  if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Neplatné ID účtu."});
