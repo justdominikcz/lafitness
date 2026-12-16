@@ -96,7 +96,8 @@ document.querySelectorAll("[data-password-toggle]").forEach(button=>button.addEv
 async function loadDiscordLink(){
  try{
   const d=await api("/api/me/discord");
-  linkedAppAvatarUrl=d.linked&&d.avatarUrl?d.avatarUrl:null;\n  $("#importAppPhoto").classList.toggle("hidden",!linkedAppAvatarUrl);
+  linkedAppAvatarUrl=d.linked&&d.avatarUrl?d.avatarUrl:null;
+  $("#importAppPhoto").classList.toggle("hidden",!linkedAppAvatarUrl);
   const status=$("#discordStatus"),details=$("#discordAccountDetails"),roles=$("#discordRoleList"),connect=$("#discordConnect"),disconnect=$("#discordDisconnect");
   if(!d.linked){status.textContent="Nepřipojeno";details.innerHTML="<p class='form-note'>Připoj externí aplikaci ke svému účtu.</p>";roles.classList.add("hidden");connect.classList.remove("hidden");disconnect.classList.add("hidden");return}
   status.textContent=d.guildMember?"Připojeno · člen ověřen":"Připojeno · členství neověřeno";
