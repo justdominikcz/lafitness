@@ -12,6 +12,12 @@ const PORT=process.env.PORT||3000;
 const SESSION_DAYS=7;
 app.disable("x-powered-by");
 app.set("trust proxy",1);
+app.use((req,res,next)=>{
+ const forwardedProto=String(req.headers["x-forwarded-proto"]||"").split(",")[0].trim();
+ if(forwardedProto&&forwardedProto!=="https")return res.redirect(301,"https://"+req.get("host")+req.originalUrl);
+ if(req.secure)res.setHeader("Strict-Transport-Security","max-age=31536000; includeSubDomains");
+ next();
+});
 app.use(express.json({limit:"2200kb"}));
 app.use((req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method)){const origin=req.get("origin");if(origin){try{if(new URL(origin).host!==req.get("host"))return res.status(403).json({error:"Neplatný původ požadavku."})}catch{return res.status(403).json({error:"Neplatný požadavek."})}}}next()});
 const asyncRoute=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
