@@ -4,12 +4,12 @@
 <section id="staffHome" class="la-page"><div class="la-welcome"><div><div class="kicker">LA FITNESS · EMPLOYEE PORTAL</div><h2 id="staffWelcome">Vítej v pracovním portálu.</h2><p>Pracovní přehled na jednom místě.</p></div><div class="la-datebox"><small>DNEŠNÍ DATUM</small><strong id="staffToday"></strong></div></div><div id="adminSummary" class="summary-grid hidden"></div><div class="la-panel"><div class="kicker">RYCHLÝ PŘÍSTUP</div><h3>Můj pracovní prostor</h3><div class="la-shortcuts"><button type="button" data-open-page="members"><b>Členové a permice</b><small>Vyhledávání a aktivace členství</small></button><button type="button" data-open-page="cash"><b>Kasa</b><small>Pokladna a platby</small></button></div></div><div class="la-panel"><div class="kicker">LA FITNESS</div><h3>Vítej v interním portálu</h3><p class="form-note">Vše důležité pro provoz klubu najdeš v nabídce vlevo.</p></div></section>
 <section id="staffMembersPage" class="la-page hidden"><div class="kicker">RECEPCE · ČLENSTVÍ</div><h2>Členové a permice</h2><section id="staffMembersSection" class="staff-section"><div class="staff-tools"><label>Vyhledat člena podle jména, e-mailu nebo telefonu<input id="memberSearch" type="search" placeholder="Zadej jméno, e-mail nebo telefonní číslo"></label><button id="searchMembers" class="portal-submit">Vyhledat</button></div><div id="memberResults" class="member-results"><p class="form-note">Zadej hledaného člena. Zobrazí se pouze registrované členské účty.</p></div><section id="issuePanel" class="issue-panel hidden"><div class="kicker">VYSTAVENÍ PERMICE</div><h3>Aktivace členství</h3><p id="selectedMember"></p><form id="issueForm" class="portal-form grid-form"><label>Typ permice<input name="planName" placeholder="Např. Měsíční členství" required maxlength="80"></label><label>Číslo karty<input id="issueMemberNumber" disabled></label><label>Platnost od<input name="startsOn" type="date" required></label><label>Platnost do<input name="endsOn" type="date" required></label><label>Částka (Kč)<input name="paymentAmount" type="number" min="0" max="1000000" step="1" value="0" required></label><label>Způsob platby<select name="paymentMethod"><option value="cash">Hotově</option><option value="card">Kartou</option><option value="transfer">Převodem</option><option value="other">Jiné</option></select></label><button class="portal-submit wide" type="submit">Vystavit a aktivovat permici <span>↗</span></button></form></section></section></section>
 <section id="staffCashPage" class="la-page hidden"><div class="kicker">RECEPCE · FINANCE</div><h2>Kasa</h2><section id="cashSection" class="issue-panel staff-section">
-<div class="cash-pos-head"><div><div class="kicker">PROVOZ RECEPCE</div><h3>Pokladna / Kasa</h3></div><div class="cash-pos-today"><span>DNEŠNÍ TRŽBA</span><strong id="cashTodayTotal">0 Kč</strong></div></div>
+<div class="cash-pos-head"><div><div class="kicker">PROVOZ RECEPCE</div><h3>Pokladna / Kasa</h3></div><div class="cash-pos-today"><span>DNEŠNÍ TRŽBA</span><strong id="cashTodayTotal">0 $</strong></div></div>
 <div class="cash-pos-layout">
  <aside class="cash-pos-ticket">
   <div class="cash-pos-ticket-head"><span>AKTUÁLNÍ ÚČET</span><span id="cashCartCount">0 položek</span></div>
   <div id="cashCartItems" class="cash-cart-items"><div class="cash-cart-empty">Zatím nebyla vybrána žádná položka.</div></div>
-  <div class="cash-pos-total"><span>Celkem k úhradě</span><strong id="cashCartTotal">0 Kč</strong></div>
+  <div class="cash-pos-total"><span>Celkem k úhradě</span><strong id="cashCartTotal">0 $</strong></div>
   <div class="cash-pos-client">
    <h4>Zákazník</h4>
    <div class="cash-member-search"><input id="cashMemberSearch" type="search" placeholder="Karta / e-mail / telefon" maxlength="160"><button type="button" id="cashMemberSearchBtn" class="cash-search-btn">Hledat</button></div>
@@ -19,7 +19,7 @@
   <form id="cashierForm" class="cash-pos-checkout">
    <input name="memberNumber" type="hidden">
    <input name="description" type="hidden">
-   <label>Částka k úhradě (Kč)<input name="amount" type="number" min="0.01" max="1000000" step="0.01" placeholder="Zadej částku" required></label>
+   <label>Částka k úhradě<input name="amount" type="number" min="0.01" max="1000000" step="0.01" placeholder="Automaticky podle produktu" readonly required></label>
    <label>Způsob platby<select name="paymentMethod"><option value="cash">Hotově</option><option value="card">Kartou</option><option value="transfer">Převodem</option><option value="other">Jiné</option></select></label>
    <button class="cash-pay-btn" type="submit">ZAÚČTOVAT PLATBU</button>
    <button class="cash-clear-btn" type="button" id="cashClearCart">Zrušit účet</button>
@@ -27,15 +27,15 @@
   <div id="cashMessage" class="message" role="status"></div>
  </aside>
  <section class="cash-pos-catalog">
-  <div class="cash-pos-catalog-head"><div><span>KATALOG</span><h4>Vyber produkt nebo permici</h4></div><span class="cash-pos-hint">Ceny se doplní ručně u platby</span></div>
+  <div class="cash-pos-catalog-head"><div><span>KATALOG</span><h4>Vyber produkt nebo permici</h4></div><span class="cash-pos-hint">Cena se načte automaticky po výběru</span></div>
   <div class="cash-pos-categories"><button type="button" class="cash-category active" data-category="all">Vše</button><button type="button" class="cash-category" data-category="monthly">Měsíční</button><button type="button" class="cash-category" data-category="yearly">Roční</button></div>
   <div class="cash-pos-product-grid">
-   <button type="button" class="cash-pos-product" data-product="Permice typ 1 – měsíční" data-kind="monthly"><span class="cash-product-icon">01</span><strong>Permice typ 1</strong><small>Měsíční členství</small></button>
-   <button type="button" class="cash-pos-product" data-product="Permice typ 1 – roční" data-kind="yearly"><span class="cash-product-icon">01</span><strong>Permice typ 1</strong><small>Roční členství</small></button>
-   <button type="button" class="cash-pos-product" data-product="Permice typ 2 – měsíční" data-kind="monthly"><span class="cash-product-icon">02</span><strong>Permice typ 2</strong><small>Měsíční členství</small></button>
-   <button type="button" class="cash-pos-product" data-product="Permice typ 2 – roční" data-kind="yearly"><span class="cash-product-icon">02</span><strong>Permice typ 2</strong><small>Roční členství</small></button>
-   <button type="button" class="cash-pos-product" data-product="Permice typ 3 – měsíční" data-kind="monthly"><span class="cash-product-icon">03</span><strong>Permice typ 3</strong><small>Měsíční členství</small></button>
-   <button type="button" class="cash-pos-product" data-product="Permice typ 3 – roční" data-kind="yearly"><span class="cash-product-icon">03</span><strong>Permice typ 3</strong><small>Roční členství</small></button>
+   <button type="button" class="cash-pos-product" data-product="Permice typ 1 – měsíční" data-kind="monthly" data-price="1"><span class="cash-product-icon">01</span><strong>Permice typ 1</strong><small>Měsíční členství</small><b class="cash-product-price">1 $</b></button>
+   <button type="button" class="cash-pos-product" data-product="Permice typ 1 – roční" data-kind="yearly" data-price="2"><span class="cash-product-icon">01</span><strong>Permice typ 1</strong><small>Roční členství</small><b class="cash-product-price">2 $</b></button>
+   <button type="button" class="cash-pos-product" data-product="Permice typ 2 – měsíční" data-kind="monthly" data-price="3"><span class="cash-product-icon">02</span><strong>Permice typ 2</strong><small>Měsíční členství</small><b class="cash-product-price">3 $</b></button>
+   <button type="button" class="cash-pos-product" data-product="Permice typ 2 – roční" data-kind="yearly" data-price="4"><span class="cash-product-icon">02</span><strong>Permice typ 2</strong><small>Roční členství</small><b class="cash-product-price">4 $</b></button>
+   <button type="button" class="cash-pos-product" data-product="Permice typ 3 – měsíční" data-kind="monthly" data-price="5"><span class="cash-product-icon">03</span><strong>Permice typ 3</strong><small>Měsíční členství</small><b class="cash-product-price">5 $</b></button>
+   <button type="button" class="cash-pos-product" data-product="Permice typ 3 – roční" data-kind="yearly" data-price="6"><span class="cash-product-icon">03</span><strong>Permice typ 3</strong><small>Roční členství</small><b class="cash-product-price">6 $</b></button>
   </div>
   <div class="cash-pos-recent"><h4>Poslední transakce</h4><div id="cashTransactions"></div></div>
  </section>
