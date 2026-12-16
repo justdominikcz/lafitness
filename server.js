@@ -81,13 +81,15 @@ app.post("/api/register",asyncRoute(async(req,res)=>{
  try{const r=await pool.query("INSERT INTO users(full_name,email,phone,password_hash,card_number) VALUES($1,$2,$3,$4,$5) RETURNING id,full_name,email,phone,role",[fullName,email,phone,hash,cardNumber]);await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'member_registered',$1)",[r.rows[0].id]);res.status(201).json({user:safeUser(r.rows[0]),message:"Registrace proběhla. Členství zatím není aktivní; permici ti vystaví zaměstnanec na místě."})}catch(e){if(e.code==="23505")return res.status(409).json({error:"Účet s tímto e-mailem už existuje."});throw e}
 }));
 app.post("/api/login",asyncRoute(async(req,res)=>{
+ const isForm=req.is("application/x-www-form-urlencoded");
  const identifier=String(req.body.identifier||req.body.email||"").trim().toLowerCase(),password=String(req.body.password||"");
+ console.log("[LOGIN] request",JSON.stringify({form:isForm,contentType:req.get("content-type")||null,hasIdentifier:Boolean(identifier),hasPassword:Boolean(password),bodyKeys:Object.keys(req.body||{})}));
  const r=await pool.query("SELECT * FROM users WHERE LOWER(email)=$1 OR LOWER(username)=$1 LIMIT 1",[identifier]);
- if(!r.rowCount||!(await passwordVerify(password,r.rows[0].password_hash))){if(req.is("application/x-www-form-urlencoded"))return res.redirect(303,"/portal?login=invalid");return res.status(401).json({error:"Nesprávný e-mail nebo heslo."});}
- if(!r.rows[0].is_active){await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'inactive_login_attempt')",[r.rows[0].id]);if(req.is("application/x-www-form-urlencoded"))return res.redirect(303,"/portal?login=inactive");return res.json({accountDeactivated:true,message:"Tento účet je deaktivovaný."});}
+ if(!r.rowCount||!(await passwordVerify(password,r.rows[0].password_hash))){if(isForm)return res.redirect(303,"/portal?login=invalid");return res.status(401).json({error:"Nesprávný e-mail nebo heslo."});}
+ if(!r.rows[0].is_active){await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'inactive_login_attempt')",[r.rows[0].id]);if(isForm)return res.redirect(303,"/portal?login=inactive");return res.json({accountDeactivated:true,message:"Tento účet je deaktivovaný."});}
  const token=randomToken();await pool.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')",[r.rows[0].id,hashToken(token)]);
  res.setHeader("Set-Cookie",`laf_session=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_DAYS*86400}`);
- await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'login')",[r.rows[0].id]);if(req.is("application/x-www-form-urlencoded"))return res.redirect(303,"/portal");res.json({user:safeUser(r.rows[0]),mustChangePassword:r.rows[0].must_change_password===true});
+ await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'login')",[r.rows[0].id]);if(isForm)return res.redirect(303,"/portal");res.json({user:safeUser(r.rows[0]),mustChangePassword:r.rows[0].must_change_password===true});
 }));
 app.post("/api/me/change-password",auth,asyncRoute(async(req,res)=>{
  const password=String(req.body.password||"");
@@ -410,5 +412,5 @@ app.use(express.static(path.join(__dirname,"public"),{extensions:["html"],setHea
 app.get("/portal",(req,res)=>{res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, proxy-revalidate");res.setHeader("Pragma","no-cache");res.setHeader("Expires","0");res.sendFile(path.join(__dirname,"public","portal.html"))});
 app.get("/kontakty",(req,res)=>res.sendFile(path.join(__dirname,"public","kontakty.html")));
 app.get("/o-kancelari",(req,res)=>res.sendFile(path.join(__dirname,"public","o-kancelari.html")));
-app.use((err,req,res,next)=>{console.error(err);res.status(500).json({error:"Něco se pokazilo. Zkus to prosím znovu."})});
+app.use((err,req,res,next)=>{console.error("[SERVER ERROR]",err);if(req.path==="/api/login"&&req.is("application/x-www-form-urlencoded"))return res.redirect(303,"/portal?login=servererror");res.status(500).json({error:"Něco se pokazilo. Zkus to prosím znovu."})});
 (pool?migrate():Promise.resolve()).then(()=>app.listen(PORT,()=>console.log("LA Fitness server listening on "+PORT))).catch(e=>{console.error("Database startup failed:",e);process.exit(1)});
