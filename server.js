@@ -188,6 +188,18 @@ app.patch("/api/me/profile",auth,asyncRoute(async(req,res)=>{
  const updated=await pool.query("UPDATE users SET full_name=$1,email=$2,phone=$3,profile_image=$4 WHERE id=$5 RETURNING id,full_name,email,username,phone,profile_image,role,must_change_password",[fullName,email,phone,profileImage||null,req.user.id]);
  res.json({user:safeUser(updated.rows[0]),message:"Profil byl aktualizován."});
 }));
+app.patch("/api/me/password",auth,asyncRoute(async(req,res)=>{
+ const currentPassword=String(req.body.currentPassword||""),newPassword=String(req.body.newPassword||""),confirmPassword=String(req.body.confirmPassword||"");
+ if(!currentPassword||!newPassword||!confirmPassword)return res.status(400).json({error:"Vyplň současné heslo i obě pole nového hesla."});
+ if(newPassword.length<12)return res.status(400).json({error:"Nové heslo musí mít alespoň 12 znaků."});
+ if(newPassword!==confirmPassword)return res.status(400).json({error:"Nová hesla se neshodují."});
+ if(newPassword===currentPassword)return res.status(400).json({error:"Nové heslo se musí lišit od současného."});
+ const found=await pool.query("SELECT password_hash FROM users WHERE id=$1",[req.user.id]);
+ if(!found.rowCount||!(await passwordVerify(currentPassword,found.rows[0].password_hash)))return res.status(401).json({error:"Současné heslo není správné."});
+ const hash=await passwordHash(newPassword);
+ await pool.query("UPDATE users SET password_hash=$1,must_change_password=FALSE WHERE id=$2",[hash,req.user.id]);
+ res.json({message:"Heslo bylo úspěšně změněno."});
+}));
 app.get("/api/me",auth,asyncRoute(async(req,res)=>{
  const user=safeUser(req.user);
  const m=await pool.query("SELECT id,member_number,plan_name,starts_on,ends_on,status,payment_amount,payment_method,payment_status FROM memberships WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",[req.user.id]);
