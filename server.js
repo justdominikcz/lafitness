@@ -18,6 +18,7 @@ app.use((req,res,next)=>{
  if(req.secure)res.setHeader("Strict-Transport-Security","max-age=31536000; includeSubDomains");
  next();
 });
+app.use(express.urlencoded({extended:false,limit:"2200kb"}));
 app.use(express.json({limit:"2200kb"}));
 app.use((req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method)){const origin=req.get("origin");if(origin){try{if(new URL(origin).host!==req.get("host"))return res.status(403).json({error:"Neplatný původ požadavku."})}catch{return res.status(403).json({error:"Neplatný požadavek."})}}}next()});
 const asyncRoute=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
@@ -86,7 +87,7 @@ app.post("/api/login",asyncRoute(async(req,res)=>{
  if(!r.rows[0].is_active){await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'inactive_login_attempt')",[r.rows[0].id]);return res.json({accountDeactivated:true,message:"Tento účet je deaktivovaný."});}
  const token=randomToken();await pool.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')",[r.rows[0].id,hashToken(token)]);
  res.setHeader("Set-Cookie",`laf_session=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_DAYS*86400}`);
- await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'login')",[r.rows[0].id]);res.json({user:safeUser(r.rows[0]),mustChangePassword:r.rows[0].must_change_password===true});
+ await pool.query("INSERT INTO audit_log(actor_id,action) VALUES($1,'login')",[r.rows[0].id]);if(req.is("application/x-www-form-urlencoded"))return res.redirect(303,"/portal");res.json({user:safeUser(r.rows[0]),mustChangePassword:r.rows[0].must_change_password===true});
 }));
 app.post("/api/me/change-password",auth,asyncRoute(async(req,res)=>{
  const password=String(req.body.password||"");
