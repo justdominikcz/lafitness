@@ -66,7 +66,7 @@ async function staffDashboard(data){
  }
 }
 let profileImageDraft=null;
-const discordResult=new URLSearchParams(location.search).get("discord");if(discordResult){history.replaceState(null,"",location.pathname);setTimeout(()=>{if($("#profileModal"))$("#profileModal").classList.remove("hidden");loadDiscordLink();showMessage("#discordMessage",discordResult==="linked"?"Discord účet byl úspěšně propojen.":"Propojení Discordu se nepodařilo. Zkus to znovu.",discordResult!=="linked")},500)}
+const discordResult=new URLSearchParams(location.search).get("discord");if(discordResult){history.replaceState(null,"",location.pathname);setTimeout(()=>{if($("#profileModal"))$("#profileModal").classList.remove("hidden");loadDiscordLink();showMessage("#discordMessage",discordResult==="linked"?"Aplikace byla úspěšně připojena.":"Propojení Discordu se nepodařilo. Zkus to znovu.",discordResult!=="linked")},500)}
 function initials(name){return String(name||"U").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"U"}
 function setProfilePhoto(image,name){const header=$("#headerProfileImage"),headerInitials=$("#headerProfileInitials"),preview=$("#profilePhotoPreview"),previewInitials=$("#profilePhotoInitials");const letters=initials(name);header.src=image||"";header.classList.toggle("has-image",!!image);headerInitials.textContent=letters;headerInitials.classList.toggle("hidden",!!image);preview.style.backgroundImage=image?("url("+JSON.stringify(image)+")"):"none";previewInitials.textContent=letters;previewInitials.classList.toggle("hidden",!!image)}
 function openProfile(){const user=currentUser||{};loadDiscordLink();profileImageDraft=user.profileImage||null;const form=$("#profileForm");form.elements.fullName.value=user.fullName||"";form.elements.email.value=user.email||"";form.elements.phone.value=user.phone||"";$("#profilePhotoInput").value="";setProfilePhoto(profileImageDraft,user.fullName);$("#profileMessage").textContent="";$("#profileMessage").classList.remove("error");$("#profileModal").classList.remove("hidden")}
@@ -80,11 +80,11 @@ async function loadDiscordLink(){
  try{
   const d=await api("/api/me/discord");
   const status=$("#discordStatus"),details=$("#discordAccountDetails"),roles=$("#discordRoleList"),connect=$("#discordConnect"),disconnect=$("#discordDisconnect");
-  if(!d.linked){status.textContent="Nepřipojeno";details.innerHTML="<p class='form-note'>Propoj Discord a ověř členství i serverové role.</p>";roles.classList.add("hidden");connect.classList.remove("hidden");disconnect.classList.add("hidden");return}
-  status.textContent=d.guildMember?"Propojeno · člen serveru":"Propojeno · není na serveru";
-  const avatar=d.avatarUrl?"<img src='"+escapeHtml(d.avatarUrl)+"' alt=''>":"<span class='discord-avatar-fallback'>D</span>";
-  details.innerHTML="<div class='discord-linked-user'>"+avatar+"<div><strong>"+escapeHtml(d.globalName||d.username)+"</strong><small>@"+escapeHtml(d.username)+"</small></div></div><p class='form-note'>"+(d.guildMember?"Členství na serveru LA Fitness bylo ověřeno.":"Discord účet je propojený, ale není členem serveru LA Fitness.")+"</p>";
-  roles.innerHTML=d.guildMember&&d.roleIds.length?"<strong>Ověřené role (ID)</strong><div>"+d.roleIds.map(x=>"<code>"+escapeHtml(x)+"</code>").join("")+"</div>":"<p class='form-note'>Žádné role nebyly vráceny.</p>";
+  if(!d.linked){status.textContent="Nepřipojeno";details.innerHTML="<p class='form-note'>Připoj externí aplikaci ke svému účtu.</p>";roles.classList.add("hidden");connect.classList.remove("hidden");disconnect.classList.add("hidden");return}
+  status.textContent=d.guildMember?"Připojeno · člen ověřen":"Připojeno · členství neověřeno";
+  const avatar=d.avatarUrl?"<img src='"+escapeHtml(d.avatarUrl)+"' alt=''>":"<span class='discord-avatar-fallback'>A</span>";
+  details.innerHTML="<div class='discord-linked-user'>"+avatar+"<div><strong>"+escapeHtml(d.globalName||d.username)+"</strong><small>@"+escapeHtml(d.username)+"</small></div></div><p class='form-note'>"+(d.guildMember?"Členství v LA Fitness bylo ověřeno.":"Aplikace je připojená, ale členství v LA Fitness nebylo ověřeno.")+"</p>";
+  roles.innerHTML=d.guildMember&&d.roleNames&&d.roleNames.length?"<strong>Ověřené role</strong><div>"+d.roleNames.map(x=>"<code>"+escapeHtml(x)+"</code>").join("")+"</div>":"<p class='form-note'>Žádné přiřazené role.</p>";
   roles.classList.remove("hidden");connect.classList.add("hidden");disconnect.classList.remove("hidden");
  }catch(err){showMessage("#discordMessage",err.message,true)}
 }
