@@ -133,3 +133,6 @@
 #memberView{width:100%;max-width:none;padding:0 32px 28px 40px;box-sizing:border-box}
 #memberView .membership-card,#memberView .dash-info{margin-left:0}
 @media(max-width:600px){#memberView{padding-left:20px;padding-right:16px}}
+
+/* Add a little vertical space above the digital membership card */
+#memberView .membership-card{margin-top:24px}
