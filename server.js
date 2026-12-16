@@ -405,7 +405,7 @@ app.get("/api/admin/summary",auth,requireAdmin,asyncRoute(async(req,res)=>{
  const r=await pool.query("SELECT COUNT(*) FILTER(WHERE role='member')::int AS members,COUNT(*) FILTER(WHERE role IN ('staff','management','admin'))::int AS employees,COUNT(*) FILTER(WHERE role='member' AND id IN(SELECT user_id FROM memberships WHERE status='active' AND starts_on<=CURRENT_DATE AND ends_on>=CURRENT_DATE))::int AS active_members FROM users WHERE is_active=TRUE");
  res.json(r.rows[0]);
 }));
-app.use(express.static(path.join(__dirname,"public"),{extensions:["html"]}));
+app.use(express.static(path.join(__dirname,"public"),{extensions:["html"],setHeaders:(res,filePath)=>{if(filePath.endsWith(".html")){res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, proxy-revalidate");res.setHeader("Pragma","no-cache");res.setHeader("Expires","0");}}}));
 app.get("/portal",(req,res)=>{res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, proxy-revalidate");res.setHeader("Pragma","no-cache");res.setHeader("Expires","0");res.sendFile(path.join(__dirname,"public","portal.html"))});
 app.get("/kontakty",(req,res)=>res.sendFile(path.join(__dirname,"public","kontakty.html")));
 app.get("/o-kancelari",(req,res)=>res.sendFile(path.join(__dirname,"public","o-kancelari.html")));
