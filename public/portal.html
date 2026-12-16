@@ -20,7 +20,8 @@
    <input name="memberNumber" type="hidden">
    <input name="description" type="hidden">
    <label>Částka k úhradě<input name="amount" type="number" min="0.01" max="1000000" step="0.01" placeholder="Automaticky podle produktu" readonly required></label>
-   <label>Způsob platby<select name="paymentMethod"><option value="cash">Hotově</option><option value="card">Kartou</option><option value="transfer">Převodem</option><option value="other">Jiné</option></select></label>
+   <p class="cash-invoice-note">Zákazníkovi bude vystavena faktura.</p>
+
    <button class="cash-pay-btn" type="submit">ZAÚČTOVAT PLATBU</button>
    <button class="cash-clear-btn" type="button" id="cashClearCart">Zrušit účet</button>
   </form>
