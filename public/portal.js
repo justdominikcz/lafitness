@@ -74,21 +74,6 @@ function closeProfile(){$("#profileModal").classList.add("hidden")}
 $("#profileOpen").addEventListener("click",openProfile);$("#profileClose").addEventListener("click",closeProfile);$("#profileModal").addEventListener("click",e=>{if(e.target===$("#profileModal"))closeProfile()});
 $("#profilePhotoInput").addEventListener("change",()=>{const file=$("#profilePhotoInput").files[0];if(!file)return;if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>1300000){showMessage("#profileMessage","Vyber PNG, JPG nebo WEBP do 1,3 MB.",true);$("#profilePhotoInput").value="";return}const reader=new FileReader();reader.onload=()=>{profileImageDraft=String(reader.result);setProfilePhoto(profileImageDraft,$("#profileForm").elements.fullName.value)};reader.onerror=()=>showMessage("#profileMessage","Fotku se nepodařilo načíst.",true);reader.readAsDataURL(file)});
 
-$("#importAppPhoto").addEventListener("click",async()=>{
- const button=$("#importAppPhoto");if(!linkedAppAvatarUrl)return;
- button.disabled=true;button.textContent="Importuji fotku…";
- try{
-  const response=await fetch(linkedAppAvatarUrl,{mode:"cors",cache:"no-cache"});
-  if(!response.ok)throw new Error("Profilovou fotku se nepodařilo stáhnout.");
-  const blob=await response.blob();
-  if(!["image/png","image/jpeg","image/webp"].includes(blob.type)||blob.size>1300000)throw new Error("Profilová fotka musí být PNG, JPG nebo WEBP do 1,3 MB.");
-  const reader=new FileReader();
-  const dataUrl=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Fotku se nepodařilo načíst."));reader.readAsDataURL(blob)});
-  profileImageDraft=dataUrl;$("#profilePhotoInput").value="";setProfilePhoto(profileImageDraft,$("#profileForm").elements.fullName.value);
-  showMessage("#profileMessage","Profilová fotka z připojené aplikace byla načtena. Potvrď ji tlačítkem Uložit změny.");
- }catch(err){showMessage("#profileMessage",err.message||"Import fotky se nezdařil.",true)}
- finally{button.disabled=false;button.textContent="Použít profilovou fotku z připojené aplikace"}
-});
 $("#profilePhotoRemove").addEventListener("click",()=>{profileImageDraft=null;$("#profilePhotoInput").value="";setProfilePhoto(null,$("#profileForm").elements.fullName.value)});
 $("#profileForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const d=formData(e.target);d.profileImage=profileImageDraft;const result=await api("/api/me/profile",{method:"PATCH",body:JSON.stringify(d)});currentUser=result.user;setProfilePhoto(currentUser.profileImage,currentUser.fullName);$("#staffIdentity").textContent=currentUser.fullName+" · "+(currentUser.role==="admin"?"Administrátor":currentUser.role==="management"?"Management":"Zaměstnanec");$("#staffWelcome").textContent="Dobrý den, "+currentUser.fullName+"!";$("#memberName").textContent=currentUser.fullName.split(" ")[0];$("#memberEmail").textContent=currentUser.email;$("#memberPhone").textContent=currentUser.phone||"Telefon nebyl vyplněn";showMessage("#profileMessage",result.message);setTimeout(closeProfile,700)}catch(err){showMessage("#profileMessage",err.message,true)}finally{button.disabled=false}});
 
