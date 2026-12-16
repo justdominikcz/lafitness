@@ -140,3 +140,6 @@
 /* Keep the single sign-out action in the top portal header */
 .portal-top .header-logout{margin-left:auto;cursor:pointer}
 #memberView .dash-top>.logout-btn,#staffView .logout-btn{display:none!important}
+
+.portal-top .header-logout{background:var(--pyellow);border:1px solid var(--pyellow);color:#071438;font-weight:900;padding:10px 18px;border-radius:5px}
+.portal-top .header-logout:hover{background:#ffd633;border-color:#ffd633;color:#071438}
