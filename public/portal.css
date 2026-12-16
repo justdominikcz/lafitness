@@ -159,3 +159,16 @@
 .deactivated-notice td{color:#f1f4ff}
 .deactivated-status{color:#ff7777;letter-spacing:.08em}
 .deactivated-notice .portal-submit{width:100%}
+
+/* Deactivated account: authenticated status screen */
+.portal-shell.deactivated-session{width:100%;max-width:none;min-height:calc(100vh - 76px);padding:36px 5vw 56px;display:flex;align-items:center;justify-content:center}
+.portal-panel.deactivated-mode{width:min(900px,100%);max-width:900px;padding:38px;background:#ffffff0b;border:1px solid #ffffff24;border-radius:16px;box-shadow:0 28px 90px #0007}
+.deactivated-mode .deactivated-notice{margin:0;padding:46px 52px;border-radius:12px}
+.deactivated-mode .deactivated-icon{width:54px;height:54px;font-size:30px;margin-bottom:22px}
+.deactivated-mode .deactivated-notice h2{font-size:clamp(28px,3vw,38px);margin-bottom:14px}
+.deactivated-mode .deactivated-notice>p{font-size:15px;line-height:1.75;margin-bottom:28px;max-width:680px}
+.deactivated-mode .deactivated-notice table{font-size:15px;margin-bottom:28px}
+.deactivated-mode .deactivated-notice th,.deactivated-mode .deactivated-notice td{padding:18px 14px}
+.deactivated-mode .deactivated-notice th{width:34%}
+.deactivated-mode .deactivated-notice .portal-submit{padding:18px;font-size:15px}
+@media(max-width:640px){.portal-shell.deactivated-session{padding:22px 14px}.portal-panel.deactivated-mode{padding:14px}.deactivated-mode .deactivated-notice{padding:28px 20px}.deactivated-mode .deactivated-notice th,.deactivated-mode .deactivated-notice td{padding:13px 8px;font-size:12px}}
