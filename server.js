@@ -216,8 +216,15 @@ app.post("/_admin-setup/:token",asyncRoute(async(req,res)=>{
 }));
 app.get("/api/staff/members",auth,requireStaff,asyncRoute(async(req,res)=>{
  const q=String(req.query.q||"").trim().slice(0,100);
- const r=await pool.query(`SELECT u.id,u.full_name,u.email,u.phone,u.is_active,u.created_at,u.card_number,m.member_number,m.plan_name,m.starts_on,m.ends_on,m.status AS membership_status,(SELECT COUNT(*)::int FROM membership_events me WHERE me.user_id=u.id AND me.event_type='membership_issued') AS memberships_issued,(SELECT COUNT(*)::int FROM member_visits v WHERE v.user_id=u.id) AS visits,(SELECT COALESCE(SUM(ct.amount),0)::numeric(12,2) FROM cashier_transactions ct WHERE ct.user_id=u.id) AS total_spent FROM users u LEFT JOIN LATERAL(SELECT * FROM memberships WHERE user_id=u.id ORDER BY created_at DESC LIMIT 1)m ON TRUE WHERE u.role='member' AND ($1='' OR u.full_name ILIKE $2 OR u.email ILIKE $2 OR u.phone ILIKE $2 OR COALESCE(m.member_number,'') ILIKE $2 OR u.card_number ILIKE $2 OR (length($3)>0 AND regexp_replace(COALESCE(u.phone,''),'[^0-9]','','g') ILIKE '%'||$3||'%')) ORDER BY u.created_at DESC LIMIT 100`,[q,q?`%${q}%`:"",q.replace(/\\D/g,"")]);
+ const r=await pool.query(`SELECT u.id,u.full_name,u.email,u.phone,u.is_active,u.created_at,u.card_number,COALESCE(d.role_ids,'[]'::jsonb) AS discord_role_ids,m.member_number,m.plan_name,m.starts_on,m.ends_on,m.status AS membership_status,(SELECT COUNT(*)::int FROM membership_events me WHERE me.user_id=u.id AND me.event_type='membership_issued') AS memberships_issued,(SELECT COUNT(*)::int FROM member_visits v WHERE v.user_id=u.id) AS visits,(SELECT COALESCE(SUM(ct.amount),0)::numeric(12,2) FROM cashier_transactions ct WHERE ct.user_id=u.id) AS total_spent FROM users u LEFT JOIN discord_account_links d ON d.user_id=u.id LEFT JOIN LATERAL(SELECT * FROM memberships WHERE user_id=u.id ORDER BY created_at DESC LIMIT 1)m ON TRUE WHERE u.role='member' AND ($1='' OR u.full_name ILIKE $2 OR u.email ILIKE $2 OR u.phone ILIKE $2 OR COALESCE(m.member_number,'') ILIKE $2 OR u.card_number ILIKE $2 OR (length($3)>0 AND regexp_replace(COALESCE(u.phone,''),'[^0-9]','','g') ILIKE '%'||$3||'%')) ORDER BY u.created_at DESC LIMIT 100`,[q,q?`%${q}%`:"",q.replace(/\\D/g,"")]);
  res.json({members:r.rows});
+}));
+app.get("/api/staff/members/:id/memberships",auth,requireStaff,asyncRoute(async(req,res)=>{
+ const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Neplatné ID člena."});
+ const user=await pool.query("SELECT id FROM users WHERE id=$1 AND role='member'",[id]);if(!user.rowCount)return res.status(404).json({error:"Člen nebyl nalezen."});
+ const rows=await pool.query("SELECT id,member_number,plan_name,starts_on,ends_on,status,payment_amount,payment_method,payment_status,created_at FROM memberships WHERE user_id=$1 ORDER BY created_at DESC",[id]);
+ const events=await pool.query("SELECT id,membership_id,event_type,details,created_at FROM membership_events WHERE user_id=$1 ORDER BY created_at DESC",[id]);
+ res.json({memberships:rows.rows,events:events.rows});
 }));
 app.patch("/api/staff/members/:id/status",auth,requireStaff,asyncRoute(async(req,res)=>{
  const id=Number(req.params.id),active=req.body.isActive===true;
