@@ -136,3 +136,7 @@
 
 /* Add a little vertical space above the digital membership card */
 #memberView .membership-card{margin-top:24px}
+
+/* Keep the single sign-out action in the top portal header */
+.portal-top .header-logout{margin-left:auto;cursor:pointer}
+#memberView .dash-top>.logout-btn,#staffView .logout-btn{display:none!important}
