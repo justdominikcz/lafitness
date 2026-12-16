@@ -121,3 +121,10 @@
 .card-barcode-wrap svg{display:block;width:100%;height:78px;max-width:none}
 .card-barcode-wrap strong{display:block;width:100%;text-align:center;font:800 13px "DM Sans",Arial;letter-spacing:.34em;color:#06164d;line-height:1.2}
 @media(max-width:600px){.membership-card{min-height:190px;padding:18px}.card-barcode-wrap{padding:9px 10px 7px}.card-barcode-wrap svg{height:62px}}
+
+/* Black full-width barcode stripe; retain all membership card details */
+.membership-card{max-width:600px;min-height:280px;padding:25px;border-radius:14px;background:linear-gradient(130deg,#0b2b83,#06164d 65%,#03091e);border:1px solid #ffc40075;box-shadow:0 22px 60px #0005;display:flex;flex-direction:column}
+.card-barcode-band{align-self:stretch;width:calc(100% + 50px);margin:14px -25px 12px;padding:10px 24px 8px;background:#050505;display:grid;grid-template-columns:1fr;justify-items:center;gap:4px;box-sizing:border-box}
+.card-barcode-band svg{display:block;width:100%;height:72px;max-width:none}
+.card-barcode-band strong{display:block;width:100%;text-align:center;color:#fff;font:800 13px "DM Sans",Arial;letter-spacing:.34em;line-height:1.3}
+@media(max-width:600px){.membership-card{min-height:250px;padding:18px}.card-barcode-band{width:calc(100% + 36px);margin:12px -18px 10px;padding:8px 14px 7px}.card-barcode-band svg{height:60px}}
