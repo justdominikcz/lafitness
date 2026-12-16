@@ -161,11 +161,46 @@ app.post("/api/staff/members/:id/check-in",auth,requireStaff,asyncRoute(async(re
 app.post("/api/staff/cashier/transactions",auth,requireStaff,asyncRoute(async(req,res)=>{
  const memberNumber=String(req.body.memberNumber||"").trim(),description=String(req.body.description||"").trim(),amount=Number(req.body.amount),method="invoice";
  if(!description||description.length>160||!Number.isFinite(amount)||amount<=0||amount>1000000)return res.status(400).json({error:"Zkontroluj popis a částku."});
- let member=null;if(memberNumber){const digits=memberNumber.replace(/\\D/g,"");const r=await pool.query("SELECT id,full_name FROM users WHERE role='member' AND is_active=TRUE AND (card_number=$1 OR LOWER(email)=LOWER($1) OR ($2<>'' AND regexp_replace(COALESCE(phone,''),'[^0-9]','','g')=$2)) ORDER BY CASE WHEN card_number=$1 THEN 0 WHEN LOWER(email)=LOWER($1) THEN 1 ELSE 2 END LIMIT 2",[memberNumber,digits]);if(!r.rowCount)return res.status(404).json({error:"Aktivní člen s tímto číslem karty, e-mailem nebo telefonem nebyl nalezen."});if(r.rowCount>1)return res.status(409).json({error:"Podle tohoto telefonu bylo nalezeno více členů. Použij e-mail nebo číslo karty."});member=r.rows[0]}
- const userId=member?.id||null;
- const result=await pool.query("INSERT INTO cashier_transactions(user_id,member_name,description,amount,payment_method,staff_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,member_name,description,amount,payment_method,created_at",[userId,member?.full_name||"Nezařazený prodej",description,amount,method,req.user.id]);
- if(userId)await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'cashier_sale',$2,$3)",[req.user.id,userId,JSON.stringify({transactionId:result.rows[0].id,amount,description})]);
- res.status(201).json({transaction:result.rows[0],message:"Platba byla zaevidována."});
+ const membershipItems=description.split(",").map(x=>x.trim()).filter(x=>/^Permice typ [1-3]\s*[–-]\s*(měsíční|roční)$/i.test(x));
+ let member=null;
+ if(memberNumber){
+  const digits=memberNumber.replace(/\D/g,"");
+  const found=await pool.query("SELECT id,full_name,card_number FROM users WHERE role='member' AND is_active=TRUE AND (card_number=$1 OR LOWER(email)=LOWER($1) OR ($2<>'' AND regexp_replace(COALESCE(phone,''),'[^0-9]','','g')=$2)) ORDER BY CASE WHEN card_number=$1 THEN 0 WHEN LOWER(email)=LOWER($1) THEN 1 ELSE 2 END LIMIT 2",[memberNumber,digits]);
+  if(!found.rowCount)return res.status(404).json({error:"Aktivní člen s tímto číslem karty, e-mailem nebo telefonem nebyl nalezen."});
+  if(found.rowCount>1)return res.status(409).json({error:"Podle tohoto telefonu bylo nalezeno více členů. Použij e-mail nebo číslo karty."});
+  member=found.rows[0];
+ }
+ if(membershipItems.length&&!member)return res.status(400).json({error:"Pro vystavení permice nejprve vyhledej a vyber konkrétního člena."});
+ const client=await pool.connect();
+ try{
+  await client.query("BEGIN");
+  let membership=null;
+  if(member&&membershipItems.length){
+   const starts=new Date().toISOString().slice(0,10);
+   const hasYear=membershipItems.some(x=>/roční$/i.test(x));
+   const endsDate=new Date(starts+"T00:00:00.000Z");
+   if(hasYear)endsDate.setUTCFullYear(endsDate.getUTCFullYear()+1);else endsDate.setUTCMonth(endsDate.getUTCMonth()+1);
+   endsDate.setUTCDate(endsDate.getUTCDate()-1);
+   const ends=endsDate.toISOString().slice(0,10);
+   const plan=[...new Set(membershipItems)].join(", ");
+   const status="active";
+   const old=await client.query("SELECT id FROM memberships WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1 FOR UPDATE",[member.id]);
+   if(old.rowCount){
+    const updated=await client.query("UPDATE memberships SET member_number=$1,plan_name=$2,starts_on=$3,ends_on=$4,status=$5,payment_amount=$6,payment_method=$7,payment_status='recorded',created_by=$8,updated_at=NOW() WHERE id=$9 RETURNING *",[member.card_number,plan,starts,ends,status,amount,method,req.user.id,old.rows[0].id]);
+    membership=updated.rows[0];
+   }else{
+    const inserted=await client.query("INSERT INTO memberships(user_id,member_number,plan_name,starts_on,ends_on,status,payment_amount,payment_method,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *",[member.id,member.card_number,plan,starts,ends,status,amount,method,req.user.id]);
+    membership=inserted.rows[0];
+   }
+   for(const item of membershipItems){
+    await client.query("INSERT INTO membership_events(membership_id,user_id,actor_id,event_type,details) VALUES($1,$2,$3,'membership_issued',$4)",[membership.id,member.id,req.user.id,JSON.stringify({planName:item,startsOn:starts,endsOn:ends,paymentAmount:amount,paymentMethod:method,source:"cashier"})]);
+   }
+  }
+  const result=await client.query("INSERT INTO cashier_transactions(user_id,member_name,description,amount,payment_method,staff_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,member_name,description,amount,payment_method,created_at",[member?.id||null,member?.full_name||"Nezařazený prodej",description,amount,method,req.user.id]);
+  if(member)await client.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'cashier_sale',$2,$3)",[req.user.id,member.id,JSON.stringify({transactionId:result.rows[0].id,amount,description,membershipId:membership?.id||null})]);
+  await client.query("COMMIT");
+  res.status(201).json({transaction:result.rows[0],membership,message:membership?"Platba byla zaevidována a permice byla připsána do účtu člena.":"Platba byla zaevidována."});
+ }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
 }));
 app.get("/api/staff/cashier/transactions",auth,requireStaff,asyncRoute(async(req,res)=>{
  const r=await pool.query("SELECT id,member_name,description,amount,payment_method,created_at FROM cashier_transactions ORDER BY created_at DESC LIMIT 50");
