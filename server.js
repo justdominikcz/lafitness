@@ -140,7 +140,7 @@ app.get("/api/me/discord",auth,asyncRoute(async(req,res)=>{
 app.delete("/api/me/discord",auth,asyncRoute(async(req,res)=>{
  await pool.query("DELETE FROM discord_account_links WHERE user_id=$1",[req.user.id]);
  await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'discord_account_unlinked',$1)",[req.user.id]);
- res.json({message:"Discord účet byl odpojen."});
+ res.json({message:"Aplikace byla odpojena."});
 }));
 app.post("/api/logout",auth,asyncRoute(async(req,res)=>{await pool.query("DELETE FROM sessions WHERE id=$1",[req.sessionId]);res.setHeader("Set-Cookie","laf_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0");res.json({ok:true})}));
 app.patch("/api/me/profile",auth,asyncRoute(async(req,res)=>{
