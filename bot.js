@@ -35,6 +35,163 @@ if (!state.configured) {
 
   let invoiceSyncRunning = false;
 
+  const membershipChannels = {
+    expired: "1582817776542810192",
+    active: "1582817871132626966",
+    deactivated: "1582817950254112860"
+  };
+  let membershipSyncRunning = false;
+
+  async function syncMembershipCards() {
+    if (!pool || !client.isReady() || membershipSyncRunning) return;
+    membershipSyncRunning = true;
+
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS discord_membership_card_posts (
+          user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+          membership_id BIGINT REFERENCES memberships(id) ON DELETE SET NULL,
+          status TEXT NOT NULL CHECK (status IN ('active', 'expired', 'deactivated')),
+          channel_id TEXT NOT NULL,
+          message_id TEXT NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+
+      const members = await pool.query(`
+        SELECT
+          u.id AS user_id,
+          u.full_name,
+          u.card_number,
+          u.is_active,
+          m.id AS membership_id,
+          m.plan_name,
+          m.starts_on,
+          m.ends_on,
+          m.status AS membership_status,
+          CASE
+            WHEN u.is_active = FALSE THEN 'deactivated'
+            WHEN m.id IS NULL THEN NULL
+            WHEN m.status IN ('inactive', 'cancelled') THEN 'deactivated'
+            WHEN m.status = 'expired' OR m.ends_on < CURRENT_DATE THEN 'expired'
+            WHEN m.status = 'active' AND m.starts_on <= CURRENT_DATE AND m.ends_on >= CURRENT_DATE THEN 'active'
+            ELSE NULL
+          END AS card_status
+        FROM users u
+        LEFT JOIN LATERAL (
+          SELECT *
+          FROM memberships
+          WHERE user_id = u.id
+          ORDER BY created_at DESC, id DESC
+          LIMIT 1
+        ) m ON TRUE
+        WHERE u.role = 'member'
+          AND (m.id IS NOT NULL OR u.is_active = FALSE)
+        ORDER BY u.full_name ASC
+      `);
+
+      const knownUsers = new Set(members.rows.map(member => String(member.user_id)));
+      const previous = await pool.query("SELECT user_id, status, channel_id, message_id FROM discord_membership_card_posts");
+
+      for (const oldPost of previous.rows) {
+        if (knownUsers.has(String(oldPost.user_id))) continue;
+        try {
+          const oldChannel = await client.channels.fetch(oldPost.channel_id);
+          if (oldChannel && oldChannel.isTextBased()) {
+            const oldMessage = await oldChannel.messages.fetch(oldPost.message_id).catch(error => {
+              if (error.code !== 10008) throw error;
+              return null;
+            });
+            if (oldMessage) await oldMessage.delete();
+          }
+        } catch (error) {
+          console.error("[Discord] Could not remove stale membership card post:", error.message);
+        }
+        await pool.query("DELETE FROM discord_membership_card_posts WHERE user_id = $1", [oldPost.user_id]);
+      }
+
+      for (const member of members.rows) {
+        const desiredStatus = member.card_status;
+        const oldResult = await pool.query(
+          "SELECT status, channel_id, message_id FROM discord_membership_card_posts WHERE user_id = $1",
+          [member.user_id]
+        );
+        const oldPost = oldResult.rows[0] || null;
+
+        if (!desiredStatus) {
+          if (oldPost) {
+            const oldChannel = await client.channels.fetch(oldPost.channel_id);
+            const oldMessage = await oldChannel.messages.fetch(oldPost.message_id).catch(error => {
+              if (error.code !== 10008) throw error;
+              return null;
+            });
+            if (oldMessage) await oldMessage.delete();
+            await pool.query("DELETE FROM discord_membership_card_posts WHERE user_id = $1", [member.user_id]);
+          }
+          continue;
+        }
+
+        const targetChannelId = membershipChannels[desiredStatus];
+        if (oldPost && oldPost.status === desiredStatus && oldPost.channel_id === targetChannelId) continue;
+
+        if (oldPost) {
+          const oldChannel = await client.channels.fetch(oldPost.channel_id);
+          const oldMessage = await oldChannel.messages.fetch(oldPost.message_id).catch(error => {
+            if (error.code !== 10008) throw error;
+            return null;
+          });
+          if (oldMessage) await oldMessage.delete();
+        }
+
+        const targetChannel = await client.channels.fetch(targetChannelId);
+        if (!targetChannel || !targetChannel.isTextBased() || typeof targetChannel.send !== "function") {
+          throw new Error("Kanál pro stav permice nebyl nalezen nebo do něj bot nemůže psát: " + targetChannelId);
+        }
+
+        const statusLabels = {
+          active: { title: "LA Fitness | Aktivní permice", color: 0x2ECC71, description: "Členská karta s platným členstvím." },
+          expired: { title: "LA Fitness | Propadlá permice", color: 0xE74C3C, description: "Platnost členství vypršela." },
+          deactivated: { title: "LA Fitness | Deaktivovaná karta", color: 0x7F8C8D, description: "Členská karta nebo účet byly deaktivovány." }
+        };
+        const statusInfo = statusLabels[desiredStatus];
+        const fields = [
+          { name: "Člen", value: String(member.full_name || "Neznámý člen").slice(0, 256), inline: true },
+          { name: "Číslo karty", value: "`" + String(member.card_number || "—") + "`", inline: true }
+        ];
+        if (member.plan_name) fields.push({ name: "Typ permice", value: String(member.plan_name).slice(0, 256), inline: true });
+        if (member.starts_on) fields.push({ name: "Platnost od", value: new Date(member.starts_on).toLocaleDateString("cs-CZ", { timeZone: "UTC" }), inline: true });
+        if (member.ends_on) fields.push({ name: "Platnost do", value: new Date(member.ends_on).toLocaleDateString("cs-CZ", { timeZone: "UTC" }), inline: true });
+
+        const embed = new EmbedBuilder()
+          .setColor(statusInfo.color)
+          .setTitle(statusInfo.title)
+          .setDescription(statusInfo.description)
+          .addFields(fields)
+          .setFooter({ text: "LA Fitness • Evidence členských karet" });
+
+        const message = await targetChannel.send({ embeds: [embed] });
+        await pool.query(`
+          INSERT INTO discord_membership_card_posts(user_id, membership_id, status, channel_id, message_id, updated_at)
+          VALUES ($1, $2, $3, $4, $5, NOW())
+          ON CONFLICT (user_id)
+          DO UPDATE SET membership_id = EXCLUDED.membership_id,
+                        status = EXCLUDED.status,
+                        channel_id = EXCLUDED.channel_id,
+                        message_id = EXCLUDED.message_id,
+                        updated_at = NOW()
+        `, [member.user_id, member.membership_id, desiredStatus, targetChannelId, message.id]);
+
+        console.log("[Discord] Membership card for user " + member.user_id + " synced as " + desiredStatus + ".");
+      }
+    } catch (error) {
+      state.error = "Membership sync failed: " + error.message;
+      console.error("[Discord] Membership sync failed:", error);
+    } finally {
+      membershipSyncRunning = false;
+    }
+  }
+
+
   function createTransactionNumber(createdAt) {
     const date = new Date(createdAt);
     const monthYear = String(date.getUTCMonth() + 1).padStart(2, "0") +
@@ -153,8 +310,9 @@ if (!state.configured) {
       if (!pool) {
         console.error("[Discord] DATABASE_URL is not configured; invoice sync is disabled.");
       } else {
-        await syncInvoices();
+        await Promise.all([syncInvoices(), syncMembershipCards()]);
         setInterval(syncInvoices, 15000);
+        setInterval(syncMembershipCards, 15000);
       }
     } catch (error) {
       state.error = "Startup failed: " + error.message;
