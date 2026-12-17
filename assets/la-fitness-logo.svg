@@ -1,6 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 682">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img" aria-labelledby="title">
+<title id="title">LA Fitness</title>
+<defs><radialGradient id="bg" cx="48%" cy="28%" r="75%"><stop offset="0" stop-color="#102c83"/><stop offset="1" stop-color="#06164d"/></radialGradient></defs>
+<circle cx="500" cy="500" r="500" fill="url(#bg)"/>
+<g transform="translate(90 365) scale(.42)">
 <path fill="#ffffff" d="M575 321C770 187 1015 108 1224 94 1052 137 918 190 798 274l174 0-51 48H575Z"/>
 <path fill="#ffc400" d="M866 257C1088 126 1367 62 1677 48c-285 42-481 103-608 209H866Z"/>
 <g fill="#ffffff" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="305" letter-spacing="-8">
 <text x="99" y="612">LA</text><path d="M586 374h28v280h-28z"/><text x="650" y="612">FITNESS</text>
-</g></svg>
+</g></g></svg>
