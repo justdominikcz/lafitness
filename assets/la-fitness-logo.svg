@@ -8,7 +8,7 @@
 <g transform="translate(0 6)">
  <path d="M265 430 C385 335 535 276 735 256 C602 291 504 337 421 405 L525 405 L493 435 L265 435 Z" fill="url(#white)"/>
  <path d="M425 409 C555 318 710 270 875 260 C724 294 625 339 550 409 Z" fill="#ffc400"/>
- <text x="500" y="635" text-anchor="middle" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="154" font-weight="800" letter-spacing="-5">LA FITNESS</text>
- <rect x="353" y="515" width="13" height="145" fill="#fff"/>
+ <text x="500" y="635" text-anchor="middle" textLength="790" lengthAdjust="spacingAndGlyphs" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="124" font-weight="800" letter-spacing="-2">LA FITNESS</text>
+ <rect x="350" y="520" width="12" height="125" fill="#fff"/>
 </g>
 </svg>
