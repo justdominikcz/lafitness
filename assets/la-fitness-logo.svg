@@ -1,10 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img" aria-labelledby="title">
 <title id="title">LA Fitness</title>
-<defs><radialGradient id="bg" cx="48%" cy="28%" r="75%"><stop offset="0" stop-color="#102c83"/><stop offset="1" stop-color="#06164d"/></radialGradient></defs>
+<defs>
+ <radialGradient id="bg" cx="48%" cy="28%" r="75%"><stop offset="0" stop-color="#102c83"/><stop offset="1" stop-color="#06164d"/></radialGradient>
+ <linearGradient id="white" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e8edf8"/></linearGradient>
+</defs>
 <circle cx="500" cy="500" r="500" fill="url(#bg)"/>
-<g transform="translate(90 365) scale(.42)">
-<path fill="#ffffff" d="M575 321C770 187 1015 108 1224 94 1052 137 918 190 798 274l174 0-51 48H575Z"/>
-<path fill="#ffc400" d="M866 257C1088 126 1367 62 1677 48c-285 42-481 103-608 209H866Z"/>
-<g fill="#ffffff" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="305" letter-spacing="-8">
-<text x="99" y="612">LA</text><path d="M586 374h28v280h-28z"/><text x="650" y="612">FITNESS</text>
-</g></g></svg>
+<g transform="translate(0 6)">
+ <path d="M265 430 C385 335 535 276 735 256 C602 291 504 337 421 405 L525 405 L493 435 L265 435 Z" fill="url(#white)"/>
+ <path d="M425 409 C555 318 710 270 875 260 C724 294 625 339 550 409 Z" fill="#ffc400"/>
+ <text x="500" y="635" text-anchor="middle" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="154" font-weight="800" letter-spacing="-5">LA FITNESS</text>
+ <rect x="353" y="515" width="13" height="145" fill="#fff"/>
+</g>
+</svg>
