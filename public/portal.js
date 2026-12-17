@@ -191,7 +191,30 @@ $("#cancelEmployeeEdit").addEventListener("click",()=>$("#employeeEditPanel").cl
 $("#employeeSearch").addEventListener("input",()=>loadEmployees().catch(err=>showMessage("#globalMessage",err.message,true)));
 let cashChosenMember=null,cashCart=[];
 const cashMoney=n=>Number(n||0).toLocaleString("en-US",{maximumFractionDigits:2})+" $";
-function renderCashCart(){const items=$("#cashCartItems");items.innerHTML=cashCart.length?cashCart.map((p,i)=>`<div class="cash-cart-item"><div><strong>${escapeHtml(p.name)}</strong><small>${cashMoney(p.price)}</small></div><button type="button" data-remove-item="${i}" aria-label="Odebrat položku">×</button></div>`).join(""):'<div class="cash-cart-empty">Zatím nebyla vybrána žádná položka.</div>';items.querySelectorAll("[data-remove-item]").forEach(b=>b.addEventListener("click",()=>{cashCart.splice(Number(b.dataset.removeItem),1);renderCashCart()}));$("#cashCartCount").textContent=cashCart.length+" položek";const total=cashCart.reduce((sum,p)=>sum+p.price,0);$("#cashCartTotal").textContent=cashMoney(total);$("#cashierForm [name=amount]").value=total?total.toFixed(2):"";$("#cashierForm [name=description]").value=cashCart.map(x=>x.name).join(", ")}
+function cashierVoucher(){
+ if(!cashChosenMember||!cashCart.length)return null;
+ const roles=Array.isArray(cashChosenMember.discord_role_ids)?cashChosenMember.discord_role_ids:[],manual=Array.isArray(cashChosenMember.manual_benefits)?cashChosenMember.manual_benefits:[];
+ const law=roles.includes("1582868070345740430")||manual.includes("law_enforcement");
+ const free=roles.includes("1582804322041725090")||manual.includes("free_entry");
+ const percent=law?25:roles.includes("1582804280715518133")||manual.includes("discount50")?50:roles.includes("1582804239212879912")||manual.includes("discount25")?25:roles.includes("1582461304030109724")||manual.includes("discount10")?10:0;
+ const eligible=cashCart.filter(p=>law||p.category!=="sortiment");
+ let discount=eligible.reduce((sum,p)=>sum+p.price,0)*(percent/100),label=law?"Voucher LAW Enforcement":percent?"Voucher "+percent+"% sleva":"";
+ if(free){
+  const entry=cashCart.find(p=>/vstup|entry/i.test(p.name));
+  if(entry&&entry.price>discount){discount=entry.price;label="Voucher FREE vstup";}
+ }
+ discount=Math.min(discount,cashCart.reduce((sum,p)=>sum+p.price,0));
+ return discount>0?{label,discount}:null;
+}
+function renderCashCart(){
+ const items=$("#cashCartItems"),voucher=cashierVoucher(),base=cashCart.reduce((sum,p)=>sum+p.price,0),total=Math.max(0,base-(voucher?.discount||0));
+ items.innerHTML=cashCart.length?cashCart.map((p,i)=>`<div class="cash-cart-item"><div><strong>${escapeHtml(p.name)}</strong><small>${cashMoney(p.price)}</small></div><button type="button" data-remove-item="${i}" aria-label="Odebrat položku">×</button></div>`).join("")+(voucher?`<div class="cash-cart-voucher"><div class="cash-voucher-arrow">↳</div><div class="cash-voucher-copy"><strong>${escapeHtml(voucher.label)}</strong><small>Sleva uplatněná na účet zákazníka</small></div><span class="cash-voucher-qty">1 ks</span><strong class="cash-voucher-price">-${cashMoney(voucher.discount)}</strong></div>`:""):'<div class="cash-cart-empty">Zatím nebyla vybrána žádná položka.</div>';
+ items.querySelectorAll("[data-remove-item]").forEach(b=>b.addEventListener("click",()=>{cashCart.splice(Number(b.dataset.removeItem),1);renderCashCart()}));
+ $("#cashCartCount").textContent=cashCart.length+(voucher?" + 1 voucher":" položek");
+ $("#cashCartTotal").textContent=cashMoney(total);
+ $("#cashierForm [name=amount]").value=total?total.toFixed(2):"";
+ $("#cashierForm [name=description]").value=[...cashCart.map(x=>x.name),...(voucher?[voucher.label]:[])].join(", ");
+}
 async function loadCashier(){const d=await api("/api/staff/cashier/transactions");$("#cashTodayTotal").textContent=cashMoney(d.todayTotal)}
 function cashierBenefitLabels(member){
  const roles=Array.isArray(member?.discord_role_ids)?member.discord_role_ids:[],manual=Array.isArray(member?.manual_benefits)?member.manual_benefits:[],labels=[];
@@ -208,6 +231,6 @@ $("#cashRefreshBtn").addEventListener("click",async()=>{const btn=$("#cashRefres
 $$(" .cash-pos-product".trim()).forEach(btn=>btn.addEventListener("click",()=>{cashCart.push({name:btn.dataset.product,price:Number(btn.dataset.price),category:btn.dataset.category||"ostatní"});renderCashCart();btn.classList.add("selected");setTimeout(()=>btn.classList.remove("selected"),220)}));
 $$(".cash-category").forEach(btn=>btn.addEventListener("click",()=>{$$(".cash-category").forEach(x=>x.classList.toggle("active",x===btn));const products=$$(".cash-pos-product");let visible=0;products.forEach(p=>{const show=btn.dataset.category==="all"||p.dataset.category===btn.dataset.category;p.classList.toggle("hidden",!show);if(show)visible++});$("#cashEmptyCategory").classList.toggle("hidden",visible>0)}));
 $("#cashClearCart").addEventListener("click",()=>{cashCart=[];$("#cashierForm").reset();renderCashCart();showMessage("#cashMessage","Účet byl vymazán.")});
-$("#cashierForm").addEventListener("submit",async e=>{e.preventDefault();try{const d=formData(e.target);if(!cashCart.length){showMessage("#cashMessage","Nejprve vyber produkt.",true);return}if(!cashChosenMember){showMessage("#cashMessage","Nejprve vyhledej a vyber klienta.",true);return}d.description=cashCart.map(x=>x.name).join(", ");d.items=cashCart.map(x=>({name:x.name,price:x.price,category:x.category}));if(!d.description){showMessage("#cashMessage","Vyber produkt.",true);return}const r=await api("/api/staff/cashier/transactions",{method:"POST",body:JSON.stringify(d)});showMessage("#cashMessage",r.message);const refreshedMemberId=cashChosenMember?.id||null;cashCart=[];cashChosenMember=null;e.target.reset();renderCashCart();await loadCashier();if($("#cashMemberSearch").value.trim())await searchCashMember(refreshedMemberId);else $("#cashSelectedMember").classList.add("hidden")}catch(err){showMessage("#cashMessage",err.message,true)}});
+$("#cashierForm").addEventListener("submit",async e=>{e.preventDefault();try{const d=formData(e.target);if(!cashCart.length){showMessage("#cashMessage","Nejprve vyber produkt.",true);return}if(!cashChosenMember){showMessage("#cashMessage","Nejprve vyhledej a vyber klienta.",true);return}const voucher=cashierVoucher();d.description=[...cashCart.map(x=>x.name),...(voucher?[voucher.label]:[])].join(", ");d.items=[...cashCart.map(x=>({name:x.name,price:x.price,category:x.category})),...(voucher?[{name:voucher.label,price:-voucher.discount,category:"voucher"}]:[])];d.amount=Math.max(0,cashCart.reduce((sum,p)=>sum+p.price,0)-(voucher?.discount||0));if(!d.description){showMessage("#cashMessage","Vyber produkt.",true);return}const r=await api("/api/staff/cashier/transactions",{method:"POST",body:JSON.stringify(d)});showMessage("#cashMessage",r.message);const refreshedMemberId=cashChosenMember?.id||null;cashCart=[];cashChosenMember=null;e.target.reset();renderCashCart();await loadCashier();if($("#cashMemberSearch").value.trim())await searchCashMember(refreshedMemberId);else $("#cashSelectedMember").classList.add("hidden")}catch(err){showMessage("#cashMessage",err.message,true)}});
 $("#forcePasswordForm").addEventListener("submit",async e=>{e.preventDefault();const d=formData(e.target);if(d.password!==d.confirmPassword){$("#forcePasswordMessage").textContent="Hesla se neshodují.";return}try{const r=await api("/api/me/change-password",{method:"POST",body:JSON.stringify({password:d.password})});$("#forcePasswordMessage").textContent=r.message;$("#forcePasswordView").classList.add("hidden");e.target.reset()}catch(err){$("#forcePasswordMessage").textContent=err.message}});
 restore();
