@@ -190,3 +190,8 @@
  .mobile-menu-btn{width:32px;height:30px;font-size:17px;border-radius:0}
  .mobile-menu{top:40px}
 }
+
+
+/* Subtle membership dropdown chevron */
+.nav-dropdown-trigger span{font-size:11px!important;font-weight:400;opacity:.62;line-height:1;transform:translateY(-1px);transition:opacity .2s,transform .2s}
+.nav-dropdown:hover .nav-dropdown-trigger span,.nav-dropdown:focus-within .nav-dropdown-trigger span{opacity:.9;transform:translateY(-1px) rotate(180deg)}
