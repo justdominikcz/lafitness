@@ -138,7 +138,6 @@
   padding:0 24px 8vh;
   gap:0;
   background:
-    linear-gradient(180deg,rgba(2,8,24,.08) 35%,rgba(2,8,24,.68) 100%),
     url('/assets/la-gym.webp') center center / cover no-repeat;
 }
 .la-fullscreen-login{position:relative;z-index:2;min-width:170px;text-align:center;box-shadow:0 12px 35px rgba(0,0,0,.4)}
