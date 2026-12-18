@@ -273,3 +273,25 @@
  .member-history-tabs button{font-size:11px;padding:11px 6px}
  #memberView .member-stats{grid-template-columns:1fr}
 }
+
+
+/* Expanded member profile form */
+.profile-dialog{max-height:calc(100vh - 32px);overflow-y:auto}
+.profile-accordion{border:1px solid #ffffff25;border-radius:7px;background:#ffffff08;padding:0 15px;margin:4px 0}
+.profile-accordion summary{list-style:none;cursor:pointer;padding:15px 0;font:800 15px Montserrat,Arial;color:#fff}
+.profile-accordion summary::-webkit-details-marker{display:none}
+.profile-accordion summary:after{content:"▾";float:right;color:#d51f49;font-size:17px}
+.profile-accordion[open] summary:after{content:"▴"}
+.profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:8px 0 17px}
+.profile-fields label{display:grid;gap:6px;color:#dce4f6;font-size:12px;font-weight:800}
+.profile-fields input,.profile-fields select{width:100%;min-width:0;border:1px solid #ffffff30;border-radius:6px;padding:11px 12px;background:#050e2c;color:#fff;font:500 14px "DM Sans",Arial}
+.profile-fields input:focus,.profile-fields select:focus{outline:none;border-color:var(--pyellow)}
+.profile-consents{padding:10px 0 15px}
+.profile-consent-row{display:flex;align-items:flex-start;gap:11px;padding:12px 0;color:#fff}
+.profile-consent-row input{width:17px;height:17px;flex:0 0 17px;margin-top:2px;accent-color:#c91e48}
+.profile-consent-row span{display:grid;gap:5px}
+.profile-consent-row strong{font-size:13px}
+.profile-consent-row small{color:#aab7d7;font-size:11px;line-height:1.55}
+#profileForm>.portal-submit{width:max-content;min-width:120px;background:#bd173e;color:#fff}
+#profileForm>.portal-submit:hover{background:#d5224d}
+@media(max-width:600px){.profile-fields{grid-template-columns:1fr}.profile-dialog{padding:22px 16px}.profile-accordion{padding:0 11px}}
