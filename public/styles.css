@@ -121,3 +121,8 @@
 .cash-membership-details small{font-size:9px;letter-spacing:.06em;font-weight:800;color:#8996b6}
 .cash-membership-details strong{font-size:11px;color:#f5f7ff;overflow-wrap:anywhere}
 .cash-membership-details p{grid-column:1/-1;margin:0;font-size:11px;color:#ff8795}
+
+/* Homepage hero gym photo */
+.la-logo-stage{min-height:0;padding:0;}
+.la-logo-stage img{display:block;width:100%;max-width:760px;height:auto;max-height:430px;aspect-ratio:2/1;object-fit:cover;object-position:center;border:1px solid rgba(255,255,255,.16);border-radius:14px;box-shadow:0 28px 80px rgba(0,0,0,.38);background:#071438;}
+@media(max-width:850px){.la-logo-stage{margin-top:12px}.la-logo-stage img{max-height:300px;aspect-ratio:2/1}}
