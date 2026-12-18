@@ -14,13 +14,10 @@ const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s
  card.innerHTML=`<div class="card-top"><img src="/assets/la-fitness-logo.svg" alt="LA Fitness"><span>DIGITÁLNÍ ČLENSKÁ KARTA</span></div><div class="card-state">${active?"● AKTIVNÍ ČLENSTVÍ":"BEZ AKTIVNÍ PERMICE"}</div><h3>${active?escapeHtml(m.plan_name):(m?"Členství není aktivní":"Členství zatím není aktivní")}</h3><p>${active?"Platnost: "+formatDate(m.starts_on)+" – "+formatDate(m.ends_on):"Tvůj účet je připravený. Pro získání vstupu navštiv recepci LA Fitness, kde ti zaměstnanec vystaví permici."}</p><div class="card-barcode-band"><svg id="memberBarcode" aria-label="Čárový kód členské karty"></svg><strong>${escapeHtml(number)}</strong></div><div class="card-bottom"><span>LA FITNESS</span><span>${active?"AKTIVNÍ ČLEN":"REGISTROVANÝ ČLEN"}</span></div>`;
  if(window.JsBarcode&&/^\\d{9}$/.test(number)){try{JsBarcode("#memberBarcode",number,{format:"CODE128",displayValue:false,margin:12,height:64,width:2.1,background:"transparent",lineColor:"#ffffff"});}catch(err){console.error("Barcode render failed",err)}}
  const st=data.stats||{};$("#memberStats").innerHTML=[[st.memberships_issued||0,"Vystavené permice"],[st.visits||0,"Zaznamenané vstupy"],[Number(st.total_spent||0).toLocaleString("cs-CZ")+" $","Útrata celkem"]].map(([v,l])=>`<div class="summary-item"><strong>${escapeHtml(v)}</strong><span>${l}</span></div>`).join("");
- const methodLabels={invoice:"Faktura",cash:"Hotově",card:"Platební karta",transfer:"Bankovní převod",other:"Jiný způsob"};
- const method=m?.payment_method||data.transactions?.[0]?.payment_method||"";
- $("#memberPaymentMethod").textContent=methodLabels[method]||"ZATÍM NEZADÁNO";
- $("#memberPaymentStatus").textContent=m?(m.payment_status==="paid"?"ZAPLACENO":m.payment_status==="pending"?"ČEKÁ NA ÚHRADU":"PLATBA ZAŘAZENA"):data.transactions?.length?"POSLEDNÍ PLATBA EVIDOVÁNA":"ZATÍM BEZ PLATEB";
- $("#memberPaymentNote").textContent=m?"Způsob úhrady aktuálního nebo posledního členství.":"Způsob úhrady posledního zaznamenaného nákupu.";
- $("#memberRenewText").textContent=active?"Tvé členství je aktivní do "+formatDate(m.ends_on)+". Můžeš si včas zajistit jeho pokračování.":"Nemáš platné členství nebo se jeho platnost blíží ke konci?";
- $("#memberRenewInfo").onclick=()=>$("#memberRenewNote").classList.toggle("hidden");
+ $("#memberPermitTitle").textContent=active?"AKTIVNÍ PERMICE":"NEAKTIVNÍ PERMICE";
+ $("#memberPermitStatus").textContent=active?"PERMICE JE PLATNÁ":"PERMICE NENÍ PLATNÁ";
+ $("#memberPermitStatus").classList.toggle("is-inactive",!active);
+ $("#memberPermitNote").textContent=active?"Tvoje permice je platná do "+formatDate(m.ends_on)+".":"Momentálně nemáš platnou permici. Pro vstup do LA Fitness je potřeba mít aktivní členství.";
  const tx=data.transactions||[],memberships=data.memberships||[],visits=data.visits||[];
  const money=v=>Number(v||0).toLocaleString("cs-CZ")+" $";
  const date=v=>v?formatDate(String(v).slice(0,10)): "—";
