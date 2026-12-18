@@ -202,13 +202,15 @@ app.patch("/api/me/password",auth,asyncRoute(async(req,res)=>{
 }));
 app.get("/api/me",auth,asyncRoute(async(req,res)=>{
  const user=safeUser(req.user);
- const m=await pool.query("SELECT id,member_number,plan_name,starts_on,ends_on,status,payment_amount,payment_method,payment_status FROM memberships WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",[req.user.id]);
- const [stats,transactions,card]=await Promise.all([
+ const [m,stats,transactions,card,memberships,visits]=await Promise.all([
+  pool.query("SELECT id,member_number,plan_name,starts_on,ends_on,status,payment_amount,payment_method,payment_status FROM memberships WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",[req.user.id]),
   pool.query("SELECT (SELECT COUNT(*)::int FROM membership_events WHERE user_id=$1 AND event_type='membership_issued') AS memberships_issued,(SELECT COUNT(*)::int FROM member_visits WHERE user_id=$1) AS visits,(SELECT COALESCE(SUM(amount),0)::numeric(12,2) FROM cashier_transactions WHERE user_id=$1) AS total_spent",[req.user.id]),
-  pool.query("SELECT id,description,amount,payment_method,created_at FROM cashier_transactions WHERE user_id=$1 ORDER BY created_at DESC LIMIT 10",[req.user.id]),
-  pool.query("SELECT card_number FROM users WHERE id=$1",[req.user.id])
+  pool.query("SELECT id,description,amount,payment_method,created_at FROM cashier_transactions WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100",[req.user.id]),
+  pool.query("SELECT card_number FROM users WHERE id=$1",[req.user.id]),
+  pool.query("SELECT id,member_number,plan_name,starts_on,ends_on,status,payment_amount,payment_method,payment_status,created_at FROM memberships WHERE user_id=$1 ORDER BY created_at DESC,id DESC",[req.user.id]),
+  pool.query("SELECT id,created_at FROM member_visits WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100",[req.user.id])
  ]);
- res.json({user,membership:m.rows[0]||null,cardNumber:card.rows[0]?.card_number||null,stats:stats.rows[0],transactions:transactions.rows,mustChangePassword:Boolean(req.user.must_change_password)});
+ res.json({user,membership:m.rows[0]||null,cardNumber:card.rows[0]?.card_number||null,stats:stats.rows[0],transactions:transactions.rows,memberships:memberships.rows,visits:visits.rows,mustChangePassword:Boolean(req.user.must_change_password)});
 }));
 app.get("/_admin-setup/:token",(req,res)=>{
  const expected=process.env.ADMIN_SETUP_TOKEN;
