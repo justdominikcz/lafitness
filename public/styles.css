@@ -166,3 +166,27 @@
 .mobile-nav-dropdown>span{display:block;padding:5px 0 7px;color:var(--yellow);font-size:12px;font-weight:900;letter-spacing:.08em}
 .mobile-menu .mobile-nav-dropdown a{padding:10px 12px;border:0;color:#e3e9f8}
 .mobile-menu .mobile-nav-dropdown a:before{content:"›";margin-right:9px;color:var(--yellow)}
+
+
+/* Compact top navigation styling */
+.site-nav{height:40px;padding:0 3vw;background:#050d25;border-bottom:1px solid rgba(255,196,0,.22);backdrop-filter:none}
+.site-brand{gap:8px}
+.site-brand img{width:30px;height:30px}
+.site-brand strong{font-size:15px}
+.site-brand span{font-size:6px;letter-spacing:.2em}
+.site-links{gap:clamp(18px,2.8vw,38px);height:100%;align-items:center}
+.site-links>a,.nav-dropdown-trigger{font-family:Montserrat,Arial,sans-serif!important;font-size:10px!important;font-weight:900!important;text-transform:uppercase;letter-spacing:.01em;color:#e5e9f4!important}
+.nav-dropdown-trigger{height:100%;padding:0!important;gap:6px}
+.nav-dropdown-trigger span{font-size:14px;line-height:1}
+.site-links>a:hover,.nav-dropdown-trigger:hover{color:#fff!important}
+.site-links .nav-login{padding:7px 12px;border:1px solid var(--yellow);border-radius:0;color:var(--yellow)!important}
+.nav-dropdown-menu{top:100%;left:-12px;min-width:190px;background:#050d25;border:1px solid rgba(255,196,0,.25)}
+.site-links .nav-dropdown-menu a{font-size:10px;font-weight:800;text-transform:uppercase;padding:12px}
+@media(max-width:850px){
+ .site-nav{height:40px;padding:0 5vw}
+ .site-brand img{width:28px;height:28px}
+ .site-brand strong{font-size:14px}
+ .site-brand span{font-size:6px}
+ .mobile-menu-btn{width:32px;height:30px;font-size:17px;border-radius:0}
+ .mobile-menu{top:40px}
+}
