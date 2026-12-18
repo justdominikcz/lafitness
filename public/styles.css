@@ -144,3 +144,10 @@
 @media(max-width:850px){
   .la-hero.la-fullscreen-hero{min-height:calc(100vh - 68px);padding:0 20px 7vh;background-position:center center}
 }
+
+/* Homepage: use one crisp, full-viewport gym photo with the login button above it */
+.la-hero.la-fullscreen-hero{position:relative;isolation:isolate;overflow:hidden;background:#06143a;padding:0;min-height:calc(100vh - 78px)}
+.la-fullscreen-photo{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:center;z-index:-1}
+.la-hero.la-fullscreen-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,8,24,.08),rgba(2,8,24,.32));z-index:0;pointer-events:none}
+.la-fullscreen-login{z-index:1;margin-bottom:8vh}
+@media(max-width:850px){.la-hero.la-fullscreen-hero{min-height:calc(100vh - 68px)}.la-fullscreen-login{margin-bottom:7vh}}
