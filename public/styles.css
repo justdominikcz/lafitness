@@ -217,3 +217,65 @@
  .mobile-menu-btn{width:38px;height:36px;font-size:20px}
  .mobile-menu{top:64px}
 }
+
+
+/* Modern full-size navigation */
+.site-nav{
+  height:76px;
+  padding:0 clamp(24px,5vw,76px);
+  background:rgba(4,12,43,.94);
+  border-bottom:1px solid rgba(255,196,0,.18);
+  box-shadow:0 8px 28px rgba(0,0,0,.16);
+  backdrop-filter:blur(18px);
+}
+.site-brand{gap:12px}
+.site-brand img{width:50px;height:50px}
+.site-brand strong{font-size:21px;letter-spacing:.01em}
+.site-brand span{font-size:8px;letter-spacing:.24em}
+.site-links{gap:clamp(22px,2.5vw,38px);height:100%}
+.site-links>a,.nav-dropdown-trigger{
+  font-family:Montserrat,Arial,sans-serif!important;
+  font-size:12px!important;
+  font-weight:800!important;
+  letter-spacing:.025em;
+  color:#eef2ff!important;
+  transition:color .2s,background .2s,border-color .2s;
+}
+.site-links>a:hover,.nav-dropdown-trigger:hover{color:var(--yellow)!important}
+.nav-dropdown-trigger{height:100%;padding:0!important;gap:8px}
+.nav-dropdown-trigger span{font-size:10px!important;opacity:.62}
+.site-links .nav-login{
+  padding:11px 18px;
+  border:1px solid rgba(255,196,0,.8);
+  border-radius:6px;
+  color:var(--yellow)!important;
+  background:rgba(255,196,0,.035);
+}
+.site-links .nav-login:hover{background:var(--yellow);color:#071438!important}
+.nav-dropdown-menu{
+  top:calc(100% - 1px);
+  left:-16px;
+  min-width:220px;
+  padding:8px;
+  border:1px solid rgba(255,196,0,.22);
+  border-radius:8px;
+  background:rgba(5,13,37,.98);
+  box-shadow:0 18px 40px rgba(0,0,0,.35);
+  backdrop-filter:blur(16px);
+}
+.site-links .nav-dropdown-menu a{
+  padding:12px 14px;
+  border-radius:5px;
+  font-size:12px;
+  font-weight:700;
+  text-transform:none;
+}
+.site-links .nav-dropdown-menu a:hover{background:rgba(255,196,0,.1)}
+@media(max-width:850px){
+  .site-nav{height:68px;padding:0 5vw}
+  .site-brand img{width:44px;height:44px}
+  .site-brand strong{font-size:18px}
+  .site-brand span{font-size:7px}
+  .mobile-menu-btn{width:40px;height:40px;border-radius:6px}
+  .mobile-menu{top:68px}
+}
