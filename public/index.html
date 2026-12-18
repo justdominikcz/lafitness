@@ -35,12 +35,13 @@
   <a class="home-service" href="/vyhody"><span class="home-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10h18v10H3zM5 10l2-5h10l2 5M8 15h.01M12 15h.01M16 15h.01M7 20v2m10-2v2"/></svg></span><span>Bistro – jídlo a pití <b>›</b></span></a>
 </section>
 <style>
-.home-services{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:28px;max-width:1512px;margin:0 auto;padding:52px 7.5vw 58px;background:#fff}
-.home-service{display:flex;flex-direction:column;align-items:flex-start;gap:12px;color:#080808;text-decoration:none;font-family:Montserrat,Arial,sans-serif;font-size:clamp(14px,1.35vw,20px);font-weight:800;text-transform:uppercase}
-.home-service-icon{width:66px;height:66px;border-radius:9px;background:#050505;display:grid;place-items:center}
-.home-service-icon svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.home-service b{font-size:1.35em;margin-left:4px}
-@media(max-width:850px){.home-services{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 18px;padding:38px 7vw}.home-service-icon{width:58px;height:58px}.home-service-icon svg{width:32px;height:32px}}
+.home-services{box-sizing:border-box;width:100%;max-width:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(24px,3vw,56px);margin:0;padding:64px clamp(28px,6.5vw,110px) 72px;background:#fff}
+.home-service{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:16px;color:#080808;text-decoration:none;font-family:Montserrat,Arial,sans-serif;font-size:clamp(19px,1.65vw,27px);line-height:1.2;font-weight:900;text-transform:uppercase}
+.home-service-icon{width:88px;height:88px;border-radius:11px;background:#050505;display:grid;place-items:center}
+.home-service-icon svg{width:49px;height:49px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.home-service b{font-size:1.35em;margin-left:5px}
+@media(max-width:850px){.home-services{grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 22px;padding:42px 7vw 48px}.home-service{font-size:clamp(17px,3vw,22px)}.home-service-icon{width:72px;height:72px}.home-service-icon svg{width:40px;height:40px}}
+@media(max-width:420px){.home-services{gap:28px 16px;padding:34px 6vw}.home-service{font-size:15px}.home-service-icon{width:64px;height:64px}.home-service-icon svg{width:36px;height:36px}}
 </style></main>
 <footer class="footer la-footer"><a href="/">LA<span>/</span>FITNESS</a><p class="rp-disclaimer">Tato stránka slouží pro účely Roleplay CZ/SK serveru a není oficiální stránkou LA Fitness.</p><span class="footer-copyright">© 2026 JustDominikCZ. Všechna práva vyhrazena.</span></footer>
 <script src="/script.js"></script>
