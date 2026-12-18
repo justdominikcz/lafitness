@@ -26,7 +26,22 @@
 <div class="site-links"><a href="/">Domů</a><a href="/o-nas">O nás</a><a href="/vyhody">Výhody</a><a href="/kontakty">Kontakty</a><a class="nav-login" href="/portal">Přihlásit se</a></div>
 <div class="mobile-menu"><a href="/">Domů</a><a href="/o-nas">O nás</a><a href="/vyhody">Výhody</a><a href="/kontakty">Kontakty</a><a class="nav-login" href="/portal">Přihlásit se</a></div>
 </nav>
-<main><section class="la-fullscreen-hero" id="home-hero"><img class="home-logo" src="/assets/la-fitness-logo.svg" alt="LA Fitness"><div class="home-location">LOS SANTOS</div><a class="hero-btn gold home-login" href="/portal">Stát se členem</a></section></main>
+<main><section class="la-fullscreen-hero" id="home-hero"><img class="home-logo" src="/assets/la-fitness-logo.svg" alt="LA Fitness"><div class="home-location">LOS SANTOS</div><a class="hero-btn gold home-login" href="/portal">Stát se členem</a></section>
+<section class="home-services" aria-label="Služby LA Fitness">
+  <a class="home-service" href="/programy"><span class="home-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="4" r="2"/><path d="m9 8 3-1 3 2 2 4m-8-4-2 4 3 2-1 5m5-9-2 4-3 1m5-1 4 4m-8-7-4-1"/></svg></span><span>Skupinové lekce <b>›</b></span></a>
+  <a class="home-service" href="/programy"><span class="home-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 7c0-3 2-5 5-5s5 2 5 5-2 5-5 5-5-2-5-5Z"/><path d="M5 13c0-2 3-3 7-3s7 1 7 3v2c0 3-3 7-7 7s-7-4-7-7v-2Z"/></svg></span><span>Fitness <b>›</b></span></a>
+  <a class="home-service" href="/o-nas"><span class="home-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21V9m6 12V3m6 18v-8m6 8V6"/><path d="M1 21h22"/></svg></span><span>Tělocvična <b>›</b></span></a>
+  <a class="home-service" href="/vyhody"><span class="home-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4v7a8 8 0 0 0 16 0V4M2 4h20M8 4v5m8-5v5M7 21h10"/></svg></span><span>Sauna <b>›</b></span></a>
+  <a class="home-service" href="/vyhody"><span class="home-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10h18v10H3zM5 10l2-5h10l2 5M8 15h.01M12 15h.01M16 15h.01M7 20v2m10-2v2"/></svg></span><span>Bistro – jídlo a pití <b>›</b></span></a>
+</section>
+<style>
+.home-services{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:28px;max-width:1512px;margin:0 auto;padding:52px 7.5vw 58px;background:#fff}
+.home-service{display:flex;flex-direction:column;align-items:flex-start;gap:12px;color:#080808;text-decoration:none;font-family:Montserrat,Arial,sans-serif;font-size:clamp(14px,1.35vw,20px);font-weight:800;text-transform:uppercase}
+.home-service-icon{width:66px;height:66px;border-radius:9px;background:#050505;display:grid;place-items:center}
+.home-service-icon svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.home-service b{font-size:1.35em;margin-left:4px}
+@media(max-width:850px){.home-services{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 18px;padding:38px 7vw}.home-service-icon{width:58px;height:58px}.home-service-icon svg{width:32px;height:32px}}
+</style></main>
 <footer class="footer la-footer"><a href="/">LA<span>/</span>FITNESS</a><p class="rp-disclaimer">Tato stránka slouží pro účely Roleplay CZ/SK serveru a není oficiální stránkou LA Fitness.</p><span class="footer-copyright">© 2026 JustDominikCZ. Všechna práva vyhrazena.</span></footer>
 <script src="/script.js"></script>
 </body></html>
