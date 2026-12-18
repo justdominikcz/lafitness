@@ -304,3 +304,10 @@
 .profile-password-panel{border:1px solid #ffffff25;border-radius:7px;padding:16px;background:#ffffff08}
 .profile-password-panel h3{margin:0 0 10px}
 @media(max-width:600px){.profile-password-inline{grid-template-columns:1fr;gap:8px}}
+
+
+/* Single membership permit status card */
+#memberView .member-account-grid{grid-template-columns:minmax(0,1fr)}
+#memberView .member-permit-status{max-width:none;min-height:170px}
+#memberView .member-permit-status .member-payment-status{background:#dff0d8;color:#397342}
+#memberView .member-permit-status .member-payment-status.is-inactive{background:#f8dddd;color:#a52a2a}
