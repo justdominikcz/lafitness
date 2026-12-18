@@ -227,3 +227,49 @@
 .cash-pos-head-actions{display:flex;align-items:center;gap:12px}.cash-pos-head-actions .cash-refresh-btn{min-width:112px;padding:11px 14px;font-size:12px}.cash-pos-head-actions .cash-refresh-btn span{font-size:19px;vertical-align:-1px;margin-right:5px}@media(max-width:600px){.cash-pos-head-actions{gap:6px;flex-wrap:wrap;justify-content:flex-end}.cash-pos-head-actions .cash-refresh-btn{min-width:auto;padding:9px}}
 .profile-password-section{border-top:1px solid var(--border,#29334d);margin-top:24px;padding-top:22px}.profile-password-section h3{margin:5px 0 8px}.profile-password-section .portal-form{margin-top:14px}.profile-password-section .form-note{display:block;margin-top:5px}
 .cash-cart-voucher{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:12px 10px 12px 16px;margin:0 0 8px 18px;border-top:1px dashed var(--border,#39445d);background:rgba(255,255,255,.025);border-radius:0 0 8px 8px}.cash-voucher-arrow{font-size:21px;color:#8d98b4}.cash-voucher-copy{display:flex;flex-direction:column;gap:4px}.cash-voucher-copy strong{font-size:12px;font-weight:700}.cash-voucher-copy small{font-size:10px;color:var(--muted,#9ba8c4)}.cash-voucher-qty{font-size:11px;color:var(--muted,#9ba8c4);white-space:nowrap}.cash-voucher-price{font-size:12px;color:#ef626c;white-space:nowrap}@media(max-width:520px){.cash-cart-voucher{grid-template-columns:18px minmax(0,1fr) auto;gap:6px}.cash-voucher-qty{display:none}}
+
+/* Member account: billing, renewals and complete history */
+.portal-shell:has(#memberView:not(.hidden)){max-width:1600px;padding-top:42px}
+#memberView{gap:22px}
+#memberView .membership-card{max-width:100%;min-height:260px}
+#memberView .member-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.member-account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.member-account-box{min-height:220px;padding:24px;border:2px solid #444;border-radius:9px;background:rgba(0,0,0,.32)}
+.member-account-box h3{margin:0 0 34px;font:900 19px Montserrat,Arial,sans-serif;color:#fff}
+.member-account-box h4{margin:0 0 12px;font:900 15px Montserrat,Arial,sans-serif;color:#fff}
+.member-account-box p{color:#d7deee;font-size:14px;line-height:1.65}
+.member-payment-status{padding:12px 16px;background:#dff0d8;color:#397342;text-align:center;font-size:14px;font-weight:800}
+.member-action-btn{border:0;border-radius:6px;padding:12px 17px;background:#bd173e;color:#fff;font-size:12px;font-weight:900;cursor:pointer}
+.member-action-btn:hover{background:#d5224d}
+.member-renew-note{margin-top:14px!important;padding:12px 14px;border-left:3px solid var(--pyellow);background:#ffffff0b}
+.member-details-panel{min-width:0;padding:24px 26px 28px;border-radius:9px;background:#242424;color:#fff}
+.member-details-panel>h3{margin:0 0 28px;font:900 21px Montserrat,Arial,sans-serif}
+.member-history-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;border-bottom:3px solid #080808}
+.member-history-tabs button{min-width:0;padding:13px 10px;border:0;border-radius:5px 5px 0 0;background:#f3f3f3;color:#333;font:600 13px "DM Sans",Arial,sans-serif;cursor:pointer}
+.member-history-tabs button.active{background:#bd173e;color:#fff}
+.member-history-content{overflow-x:auto;background:#fff;color:#161616;min-height:95px}
+.member-data-table{min-width:680px}
+.member-data-head,.member-data-row{display:grid;grid-template-columns:minmax(180px,1.5fr) minmax(100px,.8fr) minmax(140px,1fr) minmax(100px,.8fr);align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid #ddd;font-size:13px}
+.member-data-head{background:#f4f4f4;font-weight:800}
+.member-data-row>span:first-child strong{display:block;font-size:13px}
+.member-data-row small{display:block;margin-top:4px;color:#666;font-size:11px}
+.member-data-row>strong{font-size:13px}
+.member-state-pill{display:inline-flex;justify-content:center;max-width:max-content;padding:5px 9px;border-radius:20px;font-size:11px;font-weight:800}
+.member-state-pill.is-paid{background:#dff0d8;color:#397342}
+.member-state-pill.is-muted{background:#eee;color:#666}
+.member-history-content>.form-note{padding:18px 16px;color:#666}
+.member-personal-info{max-width:none}
+@media(max-width:850px){
+ .member-account-grid{grid-template-columns:1fr}
+ .member-history-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .member-history-tabs button{border-radius:4px}
+}
+@media(max-width:600px){
+ .portal-shell:has(#memberView:not(.hidden)){padding:30px 14px 50px}
+ .member-account-box{padding:19px;min-height:0}
+ .member-details-panel{padding:18px 12px}
+ .member-details-panel>h3{margin-bottom:18px}
+ .member-history-tabs{gap:5px}
+ .member-history-tabs button{font-size:11px;padding:11px 6px}
+ #memberView .member-stats{grid-template-columns:1fr}
+}
