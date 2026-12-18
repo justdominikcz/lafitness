@@ -61,7 +61,21 @@ footer.la-footer .footer-directory .footer-directory-link{color:#111!important;-
   <div class="home-service"><span class="home-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4v7a8 8 0 0 0 16 0V4M2 4h20M8 4v5m8-5v5M7 21h10"/></svg></span><span>Sauna <b>›</b></span></div>
   <div class="home-service"><span class="home-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10h18v10H3zM5 10l2-5h10l2 5M8 15h.01M12 15h.01M16 15h.01M7 20v2m10-2v2"/></svg></span><span>Bistro <b>›</b></span></div>
 </section>
-<section class="home-blue-section" aria-label="Další sekce"></section>
+<section class="home-blue-section" aria-label="Porovnání členství">
+  <div class="membership-wrap">
+    <h2 class="membership-title">POROVNÁNÍ <span>ČLENSTVÍ</span></h2>
+    <div class="membership-table-scroll">
+      <table class="membership-table">
+        <thead><tr><th>MOŽNOSTI</th><th>ČLENSTVÍ 1</th><th>ČLENSTVÍ 2</th><th>ČLENSTVÍ 3</th></tr></thead>
+        <tbody>
+          <tr><th>GYM</th><td>—</td><td>—</td><td>—</td></tr>
+          <tr><th>Bazén, sauna</th><td>—</td><td>—</td><td>—</td></tr>
+          <tr><th>Tělocvična</th><td>—</td><td>—</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
 <section id="page-directory" class="footer-directory" aria-label="Navigace webu">
 <div><div class="footer-directory-heading">O společnosti</div>
 <a class="footer-directory-link" href="/o-nas">O LA Fitness</a>
@@ -80,7 +94,20 @@ footer.la-footer .footer-directory .footer-directory-link{color:#111!important;-
 <a class="footer-directory-link" href="/sleva-law-enforcement">Sleva pro členy LAW Enforcement</a></div>
 </section>
 <style>
-.home-blue-section{width:100%;min-height:clamp(180px,24vw,300px);background:linear-gradient(115deg,#06164d 0%,#092b83 100%)}
+.home-blue-section{box-sizing:border-box;width:100%;padding:44px clamp(24px,5vw,72px) 52px;background:linear-gradient(115deg,#06164d 0%,#092b83 100%)}
+.membership-wrap{max-width:1500px;margin:0 auto}
+.membership-title{margin:0 0 24px;color:#fff;font:800 clamp(22px,2vw,30px)/1.2 Montserrat,Arial,sans-serif;letter-spacing:-.02em}
+.membership-title span{font-weight:500}
+.membership-table-scroll{overflow-x:auto;border-radius:9px;background:#fff;box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.membership-table{width:100%;min-width:620px;border-collapse:collapse;color:#111;font-family:"DM Sans",Arial,sans-serif;font-size:14px}
+.membership-table th,.membership-table td{padding:15px 20px;text-align:left;border-bottom:1px solid #e8e8e8}
+.membership-table thead th{font-family:Montserrat,Arial,sans-serif;font-size:14px;font-weight:900;background:#fff}
+.membership-table thead th:first-child,.membership-table tbody th{width:25%;border-right:3px solid #111}
+.membership-table tbody th{font-weight:800}
+.membership-table tbody tr:nth-child(odd){background:#f0f0f0}
+.membership-table tbody tr:last-child th,.membership-table tbody tr:last-child td{border-bottom:0}
+.membership-table td{text-align:center;color:#9a1737;font-weight:700}
+@media(max-width:700px){.home-blue-section{padding:34px 6vw 40px}.membership-table th,.membership-table td{padding:13px 15px}}
 .home-services{box-sizing:border-box;width:100%;max-width:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(24px,3vw,56px);margin:0;padding:64px clamp(28px,6.5vw,110px) 72px;background:#fff}
 .home-service{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:16px;color:#080808;text-decoration:none;font-family:Montserrat,Arial,sans-serif;font-size:clamp(19px,1.65vw,27px);line-height:1.2;font-weight:900;text-transform:uppercase}
 .home-service-icon{width:88px;height:88px;border-radius:11px;background:#050505;display:grid;place-items:center}
