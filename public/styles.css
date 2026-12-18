@@ -151,3 +151,18 @@
 .la-hero.la-fullscreen-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,8,24,.08),rgba(2,8,24,.32));z-index:0;pointer-events:none}
 .la-fullscreen-login{z-index:1;margin-bottom:8vh}
 @media(max-width:850px){.la-hero.la-fullscreen-hero{min-height:calc(100vh - 68px)}.la-fullscreen-login{margin-bottom:7vh}}
+
+
+/* Membership navigation dropdown */
+.site-links .nav-dropdown{position:relative;display:flex;align-items:center}
+.nav-dropdown-trigger{display:flex;align-items:center;gap:7px;padding:12px 0;border:0;background:transparent;color:#fff;font:800 13px "DM Sans",Arial,sans-serif;cursor:pointer}
+.nav-dropdown-trigger span{font-size:17px;line-height:10px;transition:transform .2s}
+.nav-dropdown-menu{position:absolute;top:calc(100% + 20px);left:-18px;display:none;min-width:220px;padding:9px;background:#080f27;border:1px solid rgba(255,196,0,.28);box-shadow:0 16px 35px #0008}
+.nav-dropdown:hover .nav-dropdown-menu,.nav-dropdown:focus-within .nav-dropdown-menu{display:block}
+.nav-dropdown:hover .nav-dropdown-trigger span,.nav-dropdown:focus-within .nav-dropdown-trigger span{transform:rotate(180deg)}
+.site-links .nav-dropdown-menu a{display:block;padding:13px 14px;color:#fff;font-size:13px;white-space:nowrap}
+.site-links .nav-dropdown-menu a:hover{background:#14265b;color:var(--yellow)}
+.mobile-nav-dropdown{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.mobile-nav-dropdown>span{display:block;padding:5px 0 7px;color:var(--yellow);font-size:12px;font-weight:900;letter-spacing:.08em}
+.mobile-menu .mobile-nav-dropdown a{padding:10px 12px;border:0;color:#e3e9f8}
+.mobile-menu .mobile-nav-dropdown a:before{content:"›";margin-right:9px;color:var(--yellow)}
