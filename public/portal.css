@@ -320,7 +320,5 @@
 .member-payment-legend i{display:inline-block;width:15px;height:15px;border-radius:50%}
 .member-payment-legend i.paid{background:#27c653}
 .member-payment-legend i.unpaid{background:#d94336}
-.member-payment-legend i.pending{background:#d8b72e}
-.member-payment-legend i.processing{background:#999}
 .member-state-pill.is-unpaid{background:#f8dddd;color:#a52a2a}
 .member-state-pill.is-pending{background:#fff1c8;color:#8a6900}
