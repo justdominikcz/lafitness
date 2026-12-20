@@ -397,7 +397,7 @@ if (!state.configured) {
         const threadId = parts[2];
         const applicantName = parts.slice(3).join(":") || "uchazeči";
         const rawDateTime = interaction.fields.getTextInputValue("interview_datetime").trim();
-        const dateMatch = rawDateTime.match(/(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/);
+        const dateMatch = rawDateTime.match(/(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/);
         let dateTime = rawDateTime;
         if (dateMatch) {
           const day = Number(dateMatch[1]);
