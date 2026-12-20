@@ -6,7 +6,13 @@ const {
   ActivityType,
   ChannelType,
   SlashCommandBuilder,
-  EmbedBuilder
+  EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle
 } = require("discord.js");
 const { Pool } = require("pg");
 const crypto = require("crypto");
@@ -307,7 +313,12 @@ if (!state.configured) {
         { name: "Vaše předchozí zkušenosti", value: clip(fields.experience) },
         { name: "Proč bychom měli vybrat právě vás?", value: clip(fields.whyYou) }
       ).setFooter({ text: "LA Fitness • Kariérní žádosti" }).setTimestamp();
-      await thread.send({ content: "<@" + discordUserId + "> <@&1582461304264724545>", embeds: [embed], allowedMentions: { users: [discordUserId], roles: ["1582461304264724545"] } });
+      const interviewButton = new ButtonBuilder()
+        .setCustomId("career_interview:" + discordUserId + ":" + clip(fields.name, 70))
+        .setLabel("Pozvat na pohovor")
+        .setStyle(ButtonStyle.Primary);
+      const actions = new ActionRowBuilder().addComponents(interviewButton);
+      await thread.send({ content: "<@" + discordUserId + "> <@&1582461304264724545>", embeds: [embed], components: [actions], allowedMentions: { users: [discordUserId], roles: ["1582461304264724545"] } });
       return { threadId: thread.id };
     } catch (error) {
       await thread.delete().catch(() => {});
@@ -350,11 +361,84 @@ if (!state.configured) {
   client.on("shardReconnecting", () => { state.connected = false; });
   client.on("shardReady", () => { state.connected = true; });
   client.on("interactionCreate", async interaction => {
-    if (!interaction.isChatInputCommand() || interaction.commandName !== "ping") return;
-    await interaction.reply({
-      content: "🏋️ LA Fitness bot je online! Pong: " + client.ws.ping + " ms",
-      ephemeral: true
-    });
+    try {
+      if (interaction.isChatInputCommand() && interaction.commandName === "ping") {
+        await interaction.reply({
+          content: "🏋️ LA Fitness bot je online! Pong: " + client.ws.ping + " ms",
+          ephemeral: true
+        });
+        return;
+      }
+
+      if (interaction.isButton() && interaction.customId.startsWith("career_interview:")) {
+        const parts = interaction.customId.split(":");
+        const applicantId = parts[1];
+        const applicantName = parts.slice(2).join(":") || "uchazeči";
+        const modal = new ModalBuilder()
+          .setCustomId("career_interview_modal:" + applicantId + ":" + applicantName)
+          .setTitle("Pozvat na pohovor");
+        const dateTime = new TextInputBuilder()
+          .setCustomId("interview_datetime")
+          .setLabel("Datum a čas pohovoru")
+          .setPlaceholder("Např. 22. 12. 2026 v 14:30")
+          .setStyle(TextInputStyle.Short)
+          .setRequired(true);
+        const invitedBy = new TextInputBuilder()
+          .setCustomId("interview_inviter")
+          .setLabel("Kdo uchazeče zve?")
+          .setPlaceholder("Jméno a příjmení")
+          .setStyle(TextInputStyle.Short)
+          .setRequired(true);
+        const position = new TextInputBuilder()
+          .setCustomId("interview_position")
+          .setLabel("Pracovní pozice")
+          .setPlaceholder("Např. Front Desk Officer")
+          .setStyle(TextInputStyle.Short)
+          .setRequired(true);
+        modal.addComponents(
+          new ActionRowBuilder().addComponents(dateTime),
+          new ActionRowBuilder().addComponents(invitedBy),
+          new ActionRowBuilder().addComponents(position)
+        );
+        await interaction.showModal(modal);
+        return;
+      }
+
+      if (interaction.isModalSubmit() && interaction.customId.startsWith("career_interview_modal:")) {
+        const parts = interaction.customId.split(":");
+        const applicantId = parts[1];
+        const applicantName = parts.slice(2).join(":") || "uchazeči";
+        const dateTime = interaction.fields.getTextInputValue("interview_datetime").trim();
+        const inviter = interaction.fields.getTextInputValue("interview_inviter").trim();
+        const position = interaction.fields.getTextInputValue("interview_position").trim();
+        const logoUrl = "https://lafitness.onrender.com/assets/la-fitness-logo.svg";
+        const invite = new EmbedBuilder()
+          .setColor(0x1749AD)
+          .setAuthor({ name: "LA Fitness Los Santos", iconURL: logoUrl })
+          .setTitle("Pozvání na osobní pohovor")
+          .setDescription(
+            "Dobrý den, " + applicantName + ",\\n\\n" +
+            "především bychom Vám chtěli poděkovat za Váš zájem pracovat v LA Fitness. " +
+            "Rádi bychom reagovali na Vaši žádost o pracovní pozici **" + position + "** a pozvali Vás na osobní pohovor v našem fitness centru.\\n\\n" +
+            "**Termín pohovoru:** " + dateTime + "\\n\\n" +
+            "V případě, že by Vám termín nevyhovoval, kontaktujte nás prosím s předstihem a společně najdeme volný termín, který bude vyhovovat oběma stranám. " +
+            "Ještě jednou děkujeme za Váš zájem a budeme se těšit na setkání s Vámi.\\n\\n" +
+            "S pozdravem,\\n**" + inviter + "**\\n" + position + "\\nLA Fitness Los Santos"
+          )
+          .setThumbnail(logoUrl)
+          .setFooter({ text: "LA Fitness • Náborový tým" })
+          .setTimestamp();
+        const applicant = await client.users.fetch(applicantId);
+        await applicant.send({ embeds: [invite] });
+        await interaction.reply({ content: "Pozvánka na pohovor byla odeslána uchazeči do soukromé zprávy.", ephemeral: true });
+        return;
+      }
+    } catch (error) {
+      console.error("[Discord] Career interview interaction failed:", error);
+      if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
+        await interaction.reply({ content: "Akci se nepodařilo dokončit. Zkontroluj, zda má bot potřebná oprávnění a zda má uchazeč povolené soukromé zprávy.", ephemeral: true }).catch(() => {});
+      }
+    }
   });
   client.on("error", error => {
     state.error = error.message;
