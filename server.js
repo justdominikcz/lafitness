@@ -24,6 +24,7 @@ app.use((req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method)
 const asyncRoute=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 const randomToken=()=>crypto.randomBytes(32).toString("base64url");
 const hashToken=value=>crypto.createHash("sha256").update(value).digest("hex");
+const createPkce=()=>{const verifier=crypto.randomBytes(32).toString("base64url");const challenge=crypto.createHash("sha256").update(verifier).digest("base64url");return {verifier,challenge};};
 const cleanEmail=value=>String(value||"").trim().toLowerCase();
 const validEmail=value=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const cookieOptions={httpOnly:true,secure:true,sameSite:"strict",path:"/",maxAge:SESSION_DAYS*86400000};
@@ -69,7 +70,9 @@ async function migrate(){
  CREATE TABLE IF NOT EXISTS audit_log(id BIGSERIAL PRIMARY KEY,actor_id BIGINT REFERENCES users(id),action TEXT NOT NULL,target_user_id BIGINT REFERENCES users(id),details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
  CREATE TABLE IF NOT EXISTS discord_account_links(user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,discord_user_id TEXT NOT NULL UNIQUE,discord_username TEXT NOT NULL,global_name TEXT,avatar_url TEXT,guild_id TEXT NOT NULL,guild_member BOOLEAN NOT NULL DEFAULT FALSE,role_ids JSONB NOT NULL DEFAULT '[]'::jsonb,linked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
  CREATE TABLE IF NOT EXISTS discord_oauth_states(state_hash TEXT PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires_at TIMESTAMPTZ NOT NULL);
+ ALTER TABLE discord_oauth_states ADD COLUMN IF NOT EXISTS code_verifier TEXT;
  CREATE TABLE IF NOT EXISTS career_oauth_states(state_hash TEXT PRIMARY KEY,fields JSONB NOT NULL,expires_at TIMESTAMPTZ NOT NULL);
+ ALTER TABLE career_oauth_states ADD COLUMN IF NOT EXISTS code_verifier TEXT;
  DELETE FROM discord_oauth_states WHERE expires_at < NOW();
  `);
  await pool.query("UPDATE users SET email='benjamin.brown@lafitness.ls' WHERE LOWER(full_name)='benjamin brown' AND LOWER(email)='enjamin.rown@lafitness.ls'");
@@ -120,24 +123,29 @@ app.post("/api/career/authorize",asyncRoute(async(req,res)=>{
  const fields={name:String(req.body.name||"").trim(),email:cleanEmail(req.body.email),phone:String(req.body.phone||"").trim(),message:String(req.body.message||"").trim(),experience:String(req.body.experience||"").trim(),whyYou:String(req.body.whyYou||"").trim()};
  if(!fields.name||!validEmail(fields.email)||!fields.phone||!fields.message||!fields.experience||!fields.whyYou)return res.status(400).json({error:"Vyplň prosím všechna pole žádosti."});
  const state=randomToken();
- await pool.query("INSERT INTO career_oauth_states(state_hash,fields,expires_at) VALUES($1,$2::jsonb,NOW()+make_interval(mins => 15))",[hashToken(state),JSON.stringify(fields)]);
- const params=new URLSearchParams({client_id:process.env.DISCORD_CLIENT_ID,response_type:"code",redirect_uri:DISCORD_REDIRECT_URI,scope:"identify guilds.members.read",state,prompt:"consent"});
+ const pkce=createPkce();
+ await pool.query("INSERT INTO career_oauth_states(state_hash,fields,code_verifier,expires_at) VALUES($1,$2::jsonb,$3,NOW()+make_interval(mins => 15))",[hashToken(state),JSON.stringify(fields),pkce.verifier]);
+ const params=new URLSearchParams({client_id:process.env.DISCORD_CLIENT_ID,response_type:"code",redirect_uri:DISCORD_REDIRECT_URI,scope:"identify guilds.members.read",state,prompt:"consent",code_challenge:pkce.challenge,code_challenge_method:"S256"});
  res.json({authorizeUrl:"https://discord.com/oauth2/authorize?"+params.toString()});
 }));
 app.get("/api/auth/discord/start",auth,asyncRoute(async(req,res)=>{
  if(!process.env.DISCORD_CLIENT_ID||!process.env.DISCORD_CLIENT_SECRET)return res.status(503).json({error:"Discord OAuth2 není kompletně nastavené."});
  const state=randomToken();
- await pool.query("INSERT INTO discord_oauth_states(state_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '10 minutes')",[hashToken(state),req.user.id]);
- const params=new URLSearchParams({client_id:process.env.DISCORD_CLIENT_ID,response_type:"code",redirect_uri:DISCORD_REDIRECT_URI,scope:"identify guilds.members.read",state,prompt:"consent"});
+ const pkce=createPkce();
+ await pool.query("INSERT INTO discord_oauth_states(state_hash,user_id,code_verifier,expires_at) VALUES($1,$2,$3,NOW()+INTERVAL '10 minutes')",[hashToken(state),req.user.id,pkce.verifier]);
+ const params=new URLSearchParams({client_id:process.env.DISCORD_CLIENT_ID,response_type:"code",redirect_uri:DISCORD_REDIRECT_URI,scope:"identify guilds.members.read",state,prompt:"consent",code_challenge:pkce.challenge,code_challenge_method:"S256"});
  res.redirect("https://discord.com/oauth2/authorize?"+params.toString());
 }));
 app.get("/api/auth/discord/callback",asyncRoute(async(req,res)=>{
- const code=String(req.query.code||""),state=String(req.query.state||"");
+ const code=String(req.query.code||""),state=String(req.query.state||""),issuer=String(req.query.iss||"");
  if(!code||!state)return res.redirect("/kariera?apply=error");
- const careerPending=await pool.query("DELETE FROM career_oauth_states WHERE state_hash=$1 AND expires_at>NOW() RETURNING fields",[hashToken(state)]);
+ if(issuer!=="https://discord.com"){console.warn("[Discord OAuth] Rejected callback with unexpected issuer:",issuer||"missing");return res.redirect("/kariera?apply=discord_error");}
+ const careerPending=await pool.query("DELETE FROM career_oauth_states WHERE state_hash=$1 AND expires_at>NOW() RETURNING fields,code_verifier",[hashToken(state)]);
  if(careerPending.rowCount){
   const fields=careerPending.rows[0].fields;
-  const tokenResponse=await fetch("https://discord.com/api/v10/oauth2/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:process.env.DISCORD_CLIENT_ID,client_secret:process.env.DISCORD_CLIENT_SECRET,grant_type:"authorization_code",code,redirect_uri:DISCORD_REDIRECT_URI})});
+  const codeVerifier=careerPending.rows[0].code_verifier;
+  if(!codeVerifier)return res.redirect("/kariera?apply=discord_error");
+  const tokenResponse=await fetch("https://discord.com/api/v10/oauth2/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:process.env.DISCORD_CLIENT_ID,client_secret:process.env.DISCORD_CLIENT_SECRET,grant_type:"authorization_code",code,redirect_uri:DISCORD_REDIRECT_URI,code_verifier:codeVerifier})});
   const tokenData=await tokenResponse.json();
   if(!tokenResponse.ok||!tokenData.access_token)return res.redirect("/kariera?apply=discord_error");
   const headers={Authorization:"Bearer "+tokenData.access_token};
@@ -152,10 +160,10 @@ app.get("/api/auth/discord/callback",asyncRoute(async(req,res)=>{
   catch(error){console.error("[Career application] Discord thread creation failed:",error);return res.redirect("/kariera?apply=send_error");}
   return res.redirect("/kariera?apply=success");
  }
- const pending=await pool.query("DELETE FROM discord_oauth_states WHERE state_hash=$1 AND expires_at>NOW() RETURNING user_id",[hashToken(state)]);
- if(!pending.rowCount)return res.redirect("/portal?discord=state_error");
+ const pending=await pool.query("DELETE FROM discord_oauth_states WHERE state_hash=$1 AND expires_at>NOW() RETURNING user_id,code_verifier",[hashToken(state)]);
+ if(!pending.rowCount||!pending.rows[0].code_verifier)return res.redirect("/portal?discord=state_error");
  const userId=pending.rows[0].user_id;
- const tokenResponse=await fetch("https://discord.com/api/v10/oauth2/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:process.env.DISCORD_CLIENT_ID,client_secret:process.env.DISCORD_CLIENT_SECRET,grant_type:"authorization_code",code,redirect_uri:DISCORD_REDIRECT_URI})});
+ const tokenResponse=await fetch("https://discord.com/api/v10/oauth2/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:process.env.DISCORD_CLIENT_ID,client_secret:process.env.DISCORD_CLIENT_SECRET,grant_type:"authorization_code",code,redirect_uri:DISCORD_REDIRECT_URI,code_verifier:pending.rows[0].code_verifier})});
  const tokenData=await tokenResponse.json();
  if(!tokenResponse.ok||!tokenData.access_token){console.error("[Discord OAuth] Token exchange failed:",tokenData.error||tokenResponse.status);return res.redirect("/portal?discord=token_error")}
  const headers={Authorization:"Bearer "+tokenData.access_token};
