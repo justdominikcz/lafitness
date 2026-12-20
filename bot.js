@@ -419,7 +419,7 @@ if (!state.configured) {
           .setDescription(
             "Dobrý den, " + applicantName + ",\n\n" +
             "především bychom Vám chtěli poděkovat za Váš zájem pracovat v LA Fitness. " +
-            "Rádi bychom reagovali na Vaši žádost o pracovní pozici **" + position + "** a pozvali Vás na osobní pohovor v našem fitness centru.\n\n" +
+            "Rádi bychom reagovali na Vaši žádost a pozvali Vás na osobní pohovor v našem fitness centru.\n\n" +
             "**Termín pohovoru:** " + dateTime + "\n\n" +
             "V případě, že by Vám termín nevyhovoval, kontaktujte nás prosím s předstihem a společně najdeme volný termín, který bude vyhovovat oběma stranám. " +
             "Ještě jednou děkujeme za Váš zájem a budeme se těšit na setkání s Vámi.\n\n" +
