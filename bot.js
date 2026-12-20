@@ -301,8 +301,8 @@ if (!state.configured) {
       const clip = (value, max = 1024) => String(value || "—").slice(0, max);
       const embed = new EmbedBuilder().setColor(0x1749AD).setTitle("LA Fitness | Nová žádost o práci").setDescription("Byla odeslána žádost o pracovní pozici.").addFields(
         { name: "Jméno a příjmení", value: clip(fields.name, 256) },
-        { name: "E-mail", value: clip(fields.email, 256), inline: true },
         { name: "Telefon", value: clip(fields.phone, 256), inline: true },
+        { name: "E-mail", value: clip(fields.email, 256), inline: true },
         { name: "Motivační zpráva / Něco o sobě", value: clip(fields.message) },
         { name: "Vaše předchozí zkušenosti", value: clip(fields.experience) },
         { name: "Proč bychom měli vybrat právě vás?", value: clip(fields.whyYou) }
