@@ -151,6 +151,16 @@ app.get("/api/auth/discord/callback",asyncRoute(async(req,res)=>{
  await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'discord_account_linked',$1)",[userId]);
  res.redirect("/portal?discord=linked");
 }));
+app.post("/api/career/apply",auth,asyncRoute(async(req,res)=>{
+ const fields={name:String(req.body.name||"").trim(),email:cleanEmail(req.body.email),phone:String(req.body.phone||"").trim(),message:String(req.body.message||"").trim(),experience:String(req.body.experience||"").trim(),whyYou:String(req.body.whyYou||"").trim()};
+ if(!fields.name||!validEmail(fields.email)||!fields.phone||!fields.message||!fields.experience||!fields.whyYou)return res.status(400).json({error:"Vyplň prosím všechna pole žádosti."});
+ const linked=await pool.query("SELECT discord_user_id,guild_member FROM discord_account_links WHERE user_id=$1",[req.user.id]);
+ if(!linked.rowCount||!linked.rows[0].guild_member)return res.status(409).json({error:"Před odesláním žádosti nejprve propoj Discord účet a připoj se na náš Discord server."});
+ if(typeof discordBot.createCareerApplication!=="function")return res.status(503).json({error:"Discord bot není připravený přijímat žádosti."});
+ const result=await discordBot.createCareerApplication({discordUserId:linked.rows[0].discord_user_id,fields});
+ await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id,details) VALUES($1,'career_application_submitted',$1,$2::jsonb)",[req.user.id,JSON.stringify({discordThreadId:result.threadId})]);
+ res.status(201).json({ok:true,message:"Tvoje žádost byla úspěšně odeslána."});
+}));
 app.get("/api/me/discord",auth,asyncRoute(async(req,res)=>{
  const r=await pool.query("SELECT discord_user_id,discord_username,global_name,avatar_url,guild_id,guild_member,role_ids,linked_at,checked_at FROM discord_account_links WHERE user_id=$1",[req.user.id]);
  if(!r.rowCount)return res.json({linked:false,guildId:DISCORD_GUILD_ID});
