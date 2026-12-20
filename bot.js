@@ -383,22 +383,8 @@ if (!state.configured) {
           .setPlaceholder("Např. 22. 12. 2026 v 14:30")
           .setStyle(TextInputStyle.Short)
           .setRequired(true);
-        const invitedBy = new TextInputBuilder()
-          .setCustomId("interview_inviter")
-          .setLabel("Kdo uchazeče zve?")
-          .setPlaceholder("Jméno a příjmení")
-          .setStyle(TextInputStyle.Short)
-          .setRequired(true);
-        const position = new TextInputBuilder()
-          .setCustomId("interview_position")
-          .setLabel("Pracovní pozice")
-          .setPlaceholder("Např. Front Desk Officer")
-          .setStyle(TextInputStyle.Short)
-          .setRequired(true);
         modal.addComponents(
-          new ActionRowBuilder().addComponents(dateTime),
-          new ActionRowBuilder().addComponents(invitedBy),
-          new ActionRowBuilder().addComponents(position)
+          new ActionRowBuilder().addComponents(dateTime)
         );
         await interaction.showModal(modal);
         return;
@@ -409,8 +395,16 @@ if (!state.configured) {
         const applicantId = parts[1];
         const applicantName = parts.slice(2).join(":") || "uchazeči";
         const dateTime = interaction.fields.getTextInputValue("interview_datetime").trim();
-        const inviter = interaction.fields.getTextInputValue("interview_inviter").trim();
-        const position = interaction.fields.getTextInputValue("interview_position").trim();
+        const inviterMember = interaction.guild
+          ? await interaction.guild.members.fetch(interaction.user.id)
+          : null;
+        const inviter = inviterMember?.displayName || interaction.user.globalName || interaction.user.username;
+        const inviterRole = inviterMember
+          ? inviterMember.roles.cache
+              .filter(role => role.id !== interaction.guild.id && !role.managed)
+              .sort((a, b) => b.position - a.position)
+              .first()?.name || "Tým LA Fitness"
+          : "Tým LA Fitness";
         const logoUrl = "https://lafitness.onrender.com/assets/la-fitness-logo.svg";
         const invite = new EmbedBuilder()
           .setColor(0x1749AD)
