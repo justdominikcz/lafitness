@@ -381,7 +381,7 @@ if (!state.configured) {
         const dateTime = new TextInputBuilder()
           .setCustomId("interview_datetime")
           .setLabel("Datum a čas pohovoru")
-          .setPlaceholder("Např. 22. 12. 2026 v 14:30")
+          .setPlaceholder("Např. 22.12.2026 / pondělí v 14:30 hod.")
           .setStyle(TextInputStyle.Short)
           .setRequired(true);
         modal.addComponents(
