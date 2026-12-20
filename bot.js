@@ -314,7 +314,7 @@ if (!state.configured) {
         { name: "Proč bychom měli vybrat právě vás?", value: clip(fields.whyYou) }
       ).setFooter({ text: "LA Fitness • Kariérní žádosti" }).setTimestamp();
       const interviewButton = new ButtonBuilder()
-        .setCustomId("career_interview:" + discordUserId + ":" + clip(fields.name, 70))
+        .setCustomId("career_interview:" + discordUserId + ":" + clip(fields.name, 40))
         .setLabel("Pozvat na pohovor")
         .setStyle(ButtonStyle.Primary);
       const actions = new ActionRowBuilder().addComponents(interviewButton);
