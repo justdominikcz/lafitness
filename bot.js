@@ -300,7 +300,7 @@ if (!state.configured) {
     if (!client.isReady()) throw new Error("Discord bot není momentálně online.");
     const channel = await client.channels.fetch("1582463805374464051");
     if (!channel || !channel.isTextBased() || typeof channel.threads?.create !== "function") throw new Error("Cílový kanál pro žádosti nebyl nalezen nebo nepodporuje vlákna.");
-    const safeName = String(fields.name || "Nový uchazeč").replace(/[\\r\\n]/g, " ").slice(0, 70);
+    const safeName = String(fields.name || "Nový uchazeč").replace(/[\\r\n]/g, " ").slice(0, 70);
     const thread = await channel.threads.create({ name: "Žádost – " + safeName, type: ChannelType.PrivateThread, invitable: false, autoArchiveDuration: 1440, reason: "Nová kariérní žádost LA Fitness" });
     try {
       await thread.members.add(discordUserId);
@@ -417,13 +417,13 @@ if (!state.configured) {
           .setAuthor({ name: "LA Fitness Los Santos", iconURL: logoUrl })
           .setTitle("Pozvání na osobní pohovor")
           .setDescription(
-            "Dobrý den, " + applicantName + ",\\n\\n" +
+            "Dobrý den, " + applicantName + ",\n\n" +
             "především bychom Vám chtěli poděkovat za Váš zájem pracovat v LA Fitness. " +
-            "Rádi bychom reagovali na Vaši žádost o pracovní pozici **" + position + "** a pozvali Vás na osobní pohovor v našem fitness centru.\\n\\n" +
-            "**Termín pohovoru:** " + dateTime + "\\n\\n" +
+            "Rádi bychom reagovali na Vaši žádost o pracovní pozici **" + position + "** a pozvali Vás na osobní pohovor v našem fitness centru.\n\n" +
+            "**Termín pohovoru:** " + dateTime + "\n\n" +
             "V případě, že by Vám termín nevyhovoval, kontaktujte nás prosím s předstihem a společně najdeme volný termín, který bude vyhovovat oběma stranám. " +
-            "Ještě jednou děkujeme za Váš zájem a budeme se těšit na setkání s Vámi.\\n\\n" +
-            "S pozdravem,\\n**" + inviter + "**\\n" + position + "\\nLA Fitness Los Santos"
+            "Ještě jednou děkujeme za Váš zájem a budeme se těšit na setkání s Vámi.\n\n" +
+            "S pozdravem,\n**" + inviter + "**\n" + position + "\nLA Fitness Los Santos"
           )
           .setThumbnail(logoUrl)
           .setFooter({ text: "LA Fitness • Náborový tým" })
