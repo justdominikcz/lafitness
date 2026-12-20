@@ -314,7 +314,7 @@ if (!state.configured) {
         { name: "Proč bychom měli vybrat právě vás?", value: clip(fields.whyYou) }
       ).setFooter({ text: "LA Fitness • Kariérní žádosti" }).setTimestamp();
       const interviewButton = new ButtonBuilder()
-        .setCustomId("career_interview:" + discordUserId + ":" + clip(fields.name, 40))
+        .setCustomId("career_interview:" + discordUserId + ":" + thread.id + ":" + clip(fields.name, 40))
         .setLabel("Pozvat na pohovor")
         .setStyle(ButtonStyle.Primary);
       const actions = new ActionRowBuilder().addComponents(interviewButton);
@@ -373,9 +373,10 @@ if (!state.configured) {
       if (interaction.isButton() && interaction.customId.startsWith("career_interview:")) {
         const parts = interaction.customId.split(":");
         const applicantId = parts[1];
-        const applicantName = parts.slice(2).join(":") || "uchazeči";
+        const threadId = parts[2];
+        const applicantName = parts.slice(3).join(":") || "uchazeči";
         const modal = new ModalBuilder()
-          .setCustomId("career_interview_modal:" + applicantId + ":" + applicantName)
+          .setCustomId("career_interview_modal:" + applicantId + ":" + threadId + ":" + applicantName)
           .setTitle("Pozvat na pohovor");
         const dateTime = new TextInputBuilder()
           .setCustomId("interview_datetime")
@@ -393,8 +394,21 @@ if (!state.configured) {
       if (interaction.isModalSubmit() && interaction.customId.startsWith("career_interview_modal:")) {
         const parts = interaction.customId.split(":");
         const applicantId = parts[1];
-        const applicantName = parts.slice(2).join(":") || "uchazeči";
-        const dateTime = interaction.fields.getTextInputValue("interview_datetime").trim();
+        const threadId = parts[2];
+        const applicantName = parts.slice(3).join(":") || "uchazeči";
+        const rawDateTime = interaction.fields.getTextInputValue("interview_datetime").trim();
+        const dateMatch = rawDateTime.match(/(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/);
+        let dateTime = rawDateTime;
+        if (dateMatch) {
+          const day = Number(dateMatch[1]);
+          const month = Number(dateMatch[2]);
+          const year = Number(dateMatch[3]);
+          const date = new Date(year, month - 1, day);
+          if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
+            const weekday = new Intl.DateTimeFormat("cs-CZ", { weekday: "long" }).format(date);
+            dateTime = rawDateTime.replace(dateMatch[0], weekday + " " + dateMatch[0]);
+          }
+        }
         const inviterMember = interaction.guild
           ? await interaction.guild.members.fetch(interaction.user.id)
           : null;
@@ -425,9 +439,10 @@ if (!state.configured) {
           .setThumbnail(logoUrl)
           .setFooter({ text: "LA Fitness" })
           .setTimestamp();
-        const applicant = await client.users.fetch(applicantId);
-        await applicant.send({ embeds: [invite] });
-        await interaction.reply({ content: "Pozvánka na pohovor byla odeslána uchazeči do soukromé zprávy.", ephemeral: true });
+        const interviewThread = await client.channels.fetch(threadId);
+        if (!interviewThread || !interviewThread.isThread()) throw new Error("Vlákno s žádostí nebylo nalezeno.");
+        await interviewThread.send({ content: "<@" + applicantId + ">", embeds: [invite], allowedMentions: { users: [applicantId] } });
+        await interaction.reply({ content: "Pozvánka na pohovor byla odeslána do vlákna žádosti.", ephemeral: true });
         return;
       }
     } catch (error) {
