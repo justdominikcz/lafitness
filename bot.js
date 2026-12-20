@@ -419,7 +419,7 @@ if (!state.configured) {
             "Ještě jednou děkujeme za Váš zájem a budeme se těšit brzy na viděnou na pohovoru.\n\n" +
             "S pozdravem,\n" +
             "**" + inviter + "**\n" +
-            "*" + position + "*\n" +
+            "*" + inviterRole + "*\n" +
             "LA Fitness Los Santos"
           )
           .setThumbnail(logoUrl)
