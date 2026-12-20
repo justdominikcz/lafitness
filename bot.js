@@ -415,18 +415,22 @@ if (!state.configured) {
         const invite = new EmbedBuilder()
           .setColor(0x1749AD)
           .setAuthor({ name: "LA Fitness Los Santos", iconURL: logoUrl })
-          .setTitle("Pozvání na osobní pohovor")
           .setDescription(
-            "Dobrý den, " + applicantName + ",\n\n" +
+            "**RE: Dobrý den, " + applicantName + ",**\n\n" +
             "především bychom Vám chtěli poděkovat za Váš zájem pracovat v LA Fitness. " +
-            "Rádi bychom reagovali na Vaši žádost a pozvali Vás na osobní pohovor v našem fitness centru.\n\n" +
-            "**Termín pohovoru:** " + dateTime + "\n\n" +
-            "V případě, že by Vám termín nevyhovoval, kontaktujte nás prosím s předstihem a společně najdeme volný termín, který bude vyhovovat oběma stranám. " +
-            "Ještě jednou děkujeme za Váš zájem a budeme se těšit na setkání s Vámi.\n\n" +
-            "S pozdravem,\n**" + inviter + "**\n" + position + "\nLA Fitness Los Santos"
+            "Velice rádi bychom reagovali na Vaši žádost a pozvali Vás na osobní pohovor " +
+            "v našem fitness centru.\n\n" +
+            "**Termín pohovoru:** " + dateTime + ".\n\n" +
+            "V případě, že by Vám termín nevyhovoval, kontaktujte nás prosím s předstihem " +
+            "a společně najdeme volný termín, který bude vyhovovat oběma stranám. " +
+            "Ještě jednou děkujeme za Váš zájem a budeme se těšit brzy na viděnou na pohovoru.\n\n" +
+            "S pozdravem,\n" +
+            "**" + inviter + "**\n" +
+            "*" + position + "*\n" +
+            "LA Fitness Los Santos"
           )
           .setThumbnail(logoUrl)
-          .setFooter({ text: "LA Fitness • Náborový tým" })
+          .setFooter({ text: "LA Fitness" })
           .setTimestamp();
         const applicant = await client.users.fetch(applicantId);
         await applicant.send({ embeds: [invite] });
