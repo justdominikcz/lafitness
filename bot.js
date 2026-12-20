@@ -419,8 +419,7 @@ if (!state.configured) {
             "**RE: Dobrý den, " + applicantName + ",**\n\n" +
             "především bychom Vám chtěli poděkovat za Váš zájem pracovat v LA Fitness. " +
             "Velice rádi bychom reagovali na Vaši žádost a pozvali Vás na osobní pohovor " +
-            "v našem fitness centru.\n\n" +
-            "**Termín pohovoru:** " + dateTime + ".\n\n" +
+            "**" + dateTime + "** v našem fitness centru.\n\n" +
             "V případě, že by Vám termín nevyhovoval, kontaktujte nás prosím s předstihem " +
             "a společně najdeme volný termín, který bude vyhovovat oběma stranám. " +
             "Ještě jednou děkujeme za Váš zájem a budeme se těšit brzy na viděnou na pohovoru.\n\n" +
