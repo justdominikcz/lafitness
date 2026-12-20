@@ -406,7 +406,8 @@ if (!state.configured) {
           const date = new Date(year, month - 1, day);
           if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
             const weekday = new Intl.DateTimeFormat("cs-CZ", { weekday: "long" }).format(date);
-            dateTime = rawDateTime.replace(dateMatch[0], weekday + " " + dateMatch[0]);
+            const timePart = rawDateTime.slice(dateMatch.index + dateMatch[0].length).replace(/^\s*\/\s*(pondělí|úterý|středa|čtvrtek|pátek|sobota|neděle)\s*/i, " ").trim();
+            dateTime = weekday + " " + dateMatch[0] + (timePart ? " " + timePart : "");
           }
         }
         const inviterMember = interaction.guild
@@ -419,29 +420,21 @@ if (!state.configured) {
               .sort((a, b) => b.position - a.position)
               .first()?.name || "Tým LA Fitness"
           : "Tým LA Fitness";
-        const logoUrl = "https://lafitness.onrender.com/assets/la-fitness-logo.svg";
-        const invite = new EmbedBuilder()
-          .setColor(0x1749AD)
-          .setAuthor({ name: "LA Fitness Los Santos", iconURL: logoUrl })
-          .setDescription(
-            "**RE: Dobrý den, " + applicantName + ",**\n\n" +
-            "především bychom Vám chtěli poděkovat za Váš zájem pracovat v LA Fitness. " +
-            "Velice rádi bychom reagovali na Vaši žádost a pozvali Vás na osobní pohovor " +
-            "**" + dateTime + "** v našem fitness centru.\n\n" +
-            "V případě, že by Vám termín nevyhovoval, kontaktujte nás prosím s předstihem " +
-            "a společně najdeme volný termín, který bude vyhovovat oběma stranám. " +
-            "Ještě jednou děkujeme za Váš zájem a budeme se těšit brzy na viděnou na pohovoru.\n\n" +
-            "S pozdravem,\n" +
-            "**" + inviter + "**\n" +
-            "*" + inviterRole + "*\n" +
-            "LA Fitness Los Santos"
-          )
-          .setThumbnail(logoUrl)
-          .setFooter({ text: "LA Fitness" })
-          .setTimestamp();
+        const message =
+          "**RE: Dobrý den, " + applicantName + ",** <@" + applicantId + ">\n\n" +
+          "především bychom Vám chtěli poděkovat za Váš zájem pracovat v LA Fitness. " +
+          "Velice rádi bychom reagovali na Vaši žádost a pozvali Vás na osobní pohovor " +
+          "**" + dateTime + "** v našem fitness centru.\n\n" +
+          "V případě, že by Vám termín nevyhovoval, kontaktujte nás prosím s předstihem " +
+          "a společně najdeme volný termín, který bude vyhovovat oběma stranám. " +
+          "Ještě jednou děkujeme za Váš zájem a budeme se těšit brzy na viděnou na pohovoru.\n\n" +
+          "S pozdravem,\n" +
+          "**" + inviter + "**\n" +
+          "*" + inviterRole + "*\n" +
+          "LA Fitness Los Santos";
         const interviewThread = await client.channels.fetch(threadId);
         if (!interviewThread || !interviewThread.isThread()) throw new Error("Vlákno s žádostí nebylo nalezeno.");
-        await interviewThread.send({ content: "<@" + applicantId + ">", embeds: [invite], allowedMentions: { users: [applicantId] } });
+        await interviewThread.send({ content: message, allowedMentions: { users: [applicantId] } });
         await interaction.reply({ content: "Pozvánka na pohovor byla odeslána do vlákna žádosti.", ephemeral: true });
         return;
       }
