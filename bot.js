@@ -4,6 +4,7 @@ const {
   Client,
   GatewayIntentBits,
   ActivityType,
+  ChannelType,
   SlashCommandBuilder,
   EmbedBuilder
 } = require("discord.js");
@@ -288,6 +289,31 @@ if (!state.configured) {
       invoiceSyncRunning = false;
     }
   }
+
+  state.createCareerApplication = async ({ discordUserId, fields }) => {
+    if (!client.isReady()) throw new Error("Discord bot není momentálně online.");
+    const channel = await client.channels.fetch("1582463805374464051");
+    if (!channel || !channel.isTextBased() || typeof channel.threads?.create !== "function") throw new Error("Cílový kanál pro žádosti nebyl nalezen nebo nepodporuje vlákna.");
+    const safeName = String(fields.name || "Nový uchazeč").replace(/[\\r\\n]/g, " ").slice(0, 70);
+    const thread = await channel.threads.create({ name: "Žádost – " + safeName, type: ChannelType.PrivateThread, invitable: false, autoArchiveDuration: 1440, reason: "Nová kariérní žádost LA Fitness" });
+    try {
+      await thread.members.add(discordUserId);
+      const clip = (value, max = 1024) => String(value || "—").slice(0, max);
+      const embed = new EmbedBuilder().setColor(0x1749AD).setTitle("LA Fitness | Nová žádost o práci").setDescription("Byla odeslána nová kariérní žádost.").addFields(
+        { name: "Jméno a příjmení", value: clip(fields.name, 256) },
+        { name: "E-mail", value: clip(fields.email, 256), inline: true },
+        { name: "Telefon", value: clip(fields.phone, 256), inline: true },
+        { name: "Motivační zpráva / Něco o sobě", value: clip(fields.message) },
+        { name: "Vaše předchozí zkušenosti", value: clip(fields.experience) },
+        { name: "Proč bychom měli vybrat právě vás?", value: clip(fields.whyYou) }
+      ).setFooter({ text: "LA Fitness • Kariérní žádosti" }).setTimestamp();
+      await thread.send({ content: "<@" + discordUserId + "> <@&1582461304264724545>", embeds: [embed], allowedMentions: { users: [discordUserId], roles: ["1582461304264724545"] } });
+      return { threadId: thread.id };
+    } catch (error) {
+      await thread.delete().catch(() => {});
+      throw error;
+    }
+  };
 
   client.once("ready", async () => {
     state.connected = true;
