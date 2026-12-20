@@ -434,7 +434,17 @@ if (!state.configured) {
           "LA Fitness Los Santos";
         const interviewThread = await client.channels.fetch(threadId);
         if (!interviewThread || !interviewThread.isThread()) throw new Error("Vlákno s žádostí nebylo nalezeno.");
-        await interviewThread.send({ content: message, allowedMentions: { users: [applicantId] } });
+        const logoResponse = await fetch("https://lafitness.onrender.com/assets/la-fitness-logo.svg");
+        if (!logoResponse.ok) throw new Error("Logo LA Fitness se nepodařilo načíst.");
+        const logoSvg = (await logoResponse.text()).replace(
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 682">',
+          '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="107" viewBox="0 0 2048 682">'
+        );
+        await interviewThread.send({
+          content: message,
+          files: [{ attachment: Buffer.from(logoSvg, "utf8"), name: "la-fitness-logo.svg" }],
+          allowedMentions: { users: [applicantId] }
+        });
         await interaction.reply({ content: "Pozvánka na pohovor byla odeslána do vlákna žádosti.", ephemeral: true });
         return;
       }
