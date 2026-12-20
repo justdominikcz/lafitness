@@ -1,4 +1,5 @@
 "use strict";
+const sharp = require("sharp");
 
 const {
   Client,
@@ -422,11 +423,11 @@ if (!state.configured) {
           : "Tým LA Fitness";
         const message =
           "**RE: Dobrý den, " + applicantName + ",** <@" + applicantId + ">\n\n" +
-          "především bychom Vám chtěli poděkovat za Váš zájem pracovat v LA Fitness. " +
+          "Především bychom Vám chtěli poděkovat za Váš zájem pracovat v LA Fitness.\n" +
           "Velice rádi bychom reagovali na Vaši žádost a pozvali Vás na osobní pohovor " +
           "**" + dateTime + "** v našem fitness centru.\n\n" +
-          "V případě, že by Vám termín nevyhovoval, kontaktujte nás prosím s předstihem " +
-          "a společně najdeme volný termín, který bude vyhovovat oběma stranám. " +
+          "V případě, že by Vám termín nevyhovoval, kontaktujte nás prosím s předstihem. " +
+          "Společně najdeme volný termín, který bude vyhovovat oběma stranám.\n" +
           "Ještě jednou děkujeme za Váš zájem a budeme se těšit brzy na viděnou na pohovoru.\n\n" +
           "S pozdravem,\n" +
           "**" + inviter + "**\n" +
@@ -436,13 +437,14 @@ if (!state.configured) {
         if (!interviewThread || !interviewThread.isThread()) throw new Error("Vlákno s žádostí nebylo nalezeno.");
         const logoResponse = await fetch("https://lafitness.onrender.com/assets/la-fitness-logo.svg");
         if (!logoResponse.ok) throw new Error("Logo LA Fitness se nepodařilo načíst.");
-        const logoSvg = (await logoResponse.text()).replace(
-          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 682">',
-          '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="107" viewBox="0 0 2048 682">'
-        );
+        const logoSvg = await logoResponse.text();
+        const logoPng = await sharp(Buffer.from(logoSvg, "utf8"))
+          .resize({ width: 320 })
+          .png()
+          .toBuffer();
         await interviewThread.send({
           content: message,
-          files: [{ attachment: Buffer.from(logoSvg, "utf8"), name: "la-fitness-logo.svg" }],
+          files: [{ attachment: logoPng, name: "la-fitness-logo.png", description: "LA Fitness" }],
           allowedMentions: { users: [applicantId] }
         });
         await interaction.reply({ content: "Pozvánka na pohovor byla odeslána do vlákna žádosti.", ephemeral: true });
