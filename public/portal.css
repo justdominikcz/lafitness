@@ -331,3 +331,7 @@
 .first-app-dialog>p{color:#c2cce2;font-size:14px;line-height:1.65}
 .first-app-status{margin:22px 0;padding:13px 15px;border:1px solid #ffffff20;border-radius:7px;background:#ffffff09;color:#dce5f8;font-size:13px}
 .first-app-dialog .portal-submit{width:100%;margin-top:4px}
+
+/* Ensure the Management page and employee account form remain visible when selected. */
+#staffManagementPage:not(.hidden){display:block!important;visibility:visible!important;min-height:300px}
+#staffManagementPage #employeeCreate{display:block!important;visibility:visible!important;opacity:1!important}
