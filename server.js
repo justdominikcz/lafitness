@@ -275,7 +275,7 @@ app.get("/api/me",auth,asyncRoute(async(req,res)=>{
 app.get("/_admin-setup/:token",(req,res)=>{
  const expected=process.env.ADMIN_SETUP_TOKEN;
  if(!expected||!crypto.timingSafeEqual(Buffer.from(String(req.params.token)),Buffer.from(expected)))return res.status(404).send("Stránka nebyla nalezena.");
- res.type("html").send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LA Fitness – nastavení administrátora</title><body style="font:16px system-ui;background:#06102b;color:#fff;max-width:620px;margin:12vh auto;padding:24px"><h1>Vytvoření administrátorského účtu</h1><p>Tímto jednorázovým krokem vznikne účet admin@lafitness.ls s uživatelským jménem admin. Heslo vygeneruje server a zobrazí ho pouze jednou.</p><button id="go" style="padding:14px 22px;background:#ffc400;border:0;border-radius:8px;font-weight:700;cursor:pointer">Vytvořit administrátorský účet</button><pre id="result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><script>document.getElementById("go").onclick=async()=>{const b=document.getElementById("go");b.disabled=true;const r=await fetch(location.pathname,{method:"POST"});const d=await r.json();document.getElementById("result").textContent=r.ok?"Účet vytvořen.\\nUživatelské jméno: "+d.username+"\\nE-mail: "+d.email+"\\nHeslo: "+d.password+"\\n\\nUlož si heslo nyní; znovu se nezobrazí.":(d.error||"Nastala chyba.");};</script></body>');
+ res.type("html").send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LS Fitness – nastavení administrátora</title><body style="font:16px system-ui;background:#06102b;color:#fff;max-width:620px;margin:12vh auto;padding:24px"><h1>Vytvoření administrátorského účtu</h1><p>Tímto jednorázovým krokem vznikne účet admin@lafitness.ls s uživatelským jménem admin. Heslo vygeneruje server a zobrazí ho pouze jednou.</p><button id="go" style="padding:14px 22px;background:#ffc400;border:0;border-radius:8px;font-weight:700;cursor:pointer">Vytvořit administrátorský účet</button><pre id="result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><script>document.getElementById("go").onclick=async()=>{const b=document.getElementById("go");b.disabled=true;const r=await fetch(location.pathname,{method:"POST"});const d=await r.json();document.getElementById("result").textContent=r.ok?"Účet vytvořen.\\nUživatelské jméno: "+d.username+"\\nE-mail: "+d.email+"\\nHeslo: "+d.password+"\\n\\nUlož si heslo nyní; znovu se nezobrazí.":(d.error||"Nastala chyba.");};</script></body>');
 });
 app.post("/_admin-setup/:token",asyncRoute(async(req,res)=>{
  const expected=process.env.ADMIN_SETUP_TOKEN,provided=String(req.params.token||"");
@@ -285,7 +285,7 @@ app.post("/_admin-setup/:token",asyncRoute(async(req,res)=>{
  const password=crypto.randomBytes(18).toString("base64url")+"aA7!";
  const hash=await passwordHash(password);
  try{
-  const r=await pool.query("INSERT INTO users(full_name,email,username,password_hash,role) VALUES($1,$2,$3,$4,'admin') RETURNING id,full_name,email,username,phone,role",["LA Fitness Administrator","admin@lafitness.ls","admin",hash]);
+  const r=await pool.query("INSERT INTO users(full_name,email,username,password_hash,role) VALUES($1,$2,$3,$4,'admin') RETURNING id,full_name,email,username,phone,role",["LS Fitness Administrator","admin@lafitness.ls","admin",hash]);
   await pool.query("INSERT INTO audit_log(actor_id,action,target_user_id) VALUES($1,'admin_bootstrapped',$1)",[r.rows[0].id]);
   res.setHeader("Cache-Control","no-store");
   res.status(201).json({username:"admin",email:"admin@lafitness.ls",password});
@@ -517,4 +517,4 @@ app.get("/portal",(req,res)=>{res.setHeader("Cache-Control","no-store, no-cache,
 app.get("/kontakty",(req,res)=>res.sendFile(path.join(__dirname,"public","kontakty.html")));
 app.get("/o-kancelari",(req,res)=>res.sendFile(path.join(__dirname,"public","o-kancelari.html")));
 app.use((err,req,res,next)=>{console.error("[SERVER ERROR]",err);if(req.path==="/api/login"&&req.is("application/x-www-form-urlencoded"))return res.redirect(303,"/portal?login=servererror");res.status(500).json({error:"Něco se pokazilo. Zkus to prosím znovu."})});
-(pool?migrate():Promise.resolve()).then(()=>app.listen(PORT,()=>console.log("LA Fitness server listening on "+PORT))).catch(e=>{console.error("Database startup failed:",e);process.exit(1)});
+(pool?migrate():Promise.resolve()).then(()=>app.listen(PORT,()=>console.log("LS Fitness server listening on "+PORT))).catch(e=>{console.error("Database startup failed:",e);process.exit(1)});
