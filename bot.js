@@ -157,9 +157,9 @@ if (!state.configured) {
         }
 
         const statusLabels = {
-          active: { title: "LA Fitness | Aktivní permice", color: 0x2ECC71, description: "Členská karta s platným členstvím." },
-          expired: { title: "LA Fitness | Propadlá permice", color: 0xE74C3C, description: "Platnost členství vypršela." },
-          deactivated: { title: "LA Fitness | Deaktivovaná karta", color: 0x7F8C8D, description: "Členská karta nebo účet byly deaktivovány." }
+          active: { title: "LS Fitness | Aktivní permice", color: 0x2ECC71, description: "Členská karta s platným členstvím." },
+          expired: { title: "LS Fitness | Propadlá permice", color: 0xE74C3C, description: "Platnost členství vypršela." },
+          deactivated: { title: "LS Fitness | Deaktivovaná karta", color: 0x7F8C8D, description: "Členská karta nebo účet byly deaktivovány." }
         };
         const statusInfo = statusLabels[desiredStatus];
         const fields = [
@@ -175,7 +175,7 @@ if (!state.configured) {
           .setTitle(statusInfo.title)
           .setDescription(statusInfo.description)
           .addFields(fields)
-          .setFooter({ text: "LA Fitness • Evidence členských karet" });
+          .setFooter({ text: "LS Fitness • Evidence členských karet" });
 
         const message = await targetChannel.send({ embeds: [embed] });
         await pool.query(`
@@ -265,7 +265,7 @@ if (!state.configured) {
 
         const embed = new EmbedBuilder()
           .setColor(0xD4AF37)
-          .setTitle("LA Fitness | Vystavená faktura")
+          .setTitle("LS Fitness | Vystavená faktura")
           .setDescription("Nová faktura byla zaevidována v pokladním systému.")
           .addFields(
             { name: "Číslo transakce", value: "`" + transactionNumber + "`", inline: false },
@@ -274,7 +274,7 @@ if (!state.configured) {
             { name: "Popis", value: String(invoice.description || "—").slice(0, 1024), inline: false },
             { name: "Zákazník", value: String(invoice.member_name || "Nezařazený prodej").slice(0, 256), inline: true }
           )
-          .setFooter({ text: "LA Fitness • Pokladní systém" })
+          .setFooter({ text: "LS Fitness • Pokladní systém" })
           .setTimestamp(new Date(invoice.created_at));
 
         try {
@@ -302,18 +302,18 @@ if (!state.configured) {
     const channel = await client.channels.fetch("1582463805374464051");
     if (!channel || !channel.isTextBased() || typeof channel.threads?.create !== "function") throw new Error("Cílový kanál pro žádosti nebyl nalezen nebo nepodporuje vlákna.");
     const safeName = String(fields.name || "Nový uchazeč").replace(/[\\r\n]/g, " ").slice(0, 70);
-    const thread = await channel.threads.create({ name: "Žádost – " + safeName, type: ChannelType.PrivateThread, invitable: false, autoArchiveDuration: 1440, reason: "Nová kariérní žádost LA Fitness" });
+    const thread = await channel.threads.create({ name: "Žádost – " + safeName, type: ChannelType.PrivateThread, invitable: false, autoArchiveDuration: 1440, reason: "Nová kariérní žádost LS Fitness" });
     try {
       await thread.members.add(discordUserId);
       const clip = (value, max = 1024) => String(value || "—").slice(0, max);
-      const embed = new EmbedBuilder().setColor(0x1749AD).setTitle("LA Fitness | Nová žádost o práci").setDescription("Byla odeslána žádost o pracovní pozici.").addFields(
+      const embed = new EmbedBuilder().setColor(0x1749AD).setTitle("LS Fitness | Nová žádost o práci").setDescription("Byla odeslána žádost o pracovní pozici.").addFields(
         { name: "Jméno a příjmení", value: clip(fields.name, 256) },
         { name: "Telefon", value: clip(fields.phone, 256), inline: true },
         { name: "E-mail", value: clip(fields.email, 256), inline: true },
         { name: "Motivační zpráva / Něco o sobě", value: clip(fields.message) },
         { name: "Vaše předchozí zkušenosti", value: clip(fields.experience) },
         { name: "Proč bychom měli vybrat právě vás?", value: clip(fields.whyYou) }
-      ).setFooter({ text: "LA Fitness • Kariérní žádosti" }).setTimestamp();
+      ).setFooter({ text: "LS Fitness • Kariérní žádosti" }).setTimestamp();
       const interviewButton = new ButtonBuilder()
         .setCustomId("career_interview:" + discordUserId + ":" + thread.id + ":" + clip(fields.name, 40))
         .setLabel("Pozvat na pohovor")
@@ -332,7 +332,7 @@ if (!state.configured) {
     state.user = client.user.tag;
     state.error = null;
     client.user.setPresence({
-      activities: [{ name: "LA Fitness", type: ActivityType.Watching }],
+      activities: [{ name: "LS Fitness", type: ActivityType.Watching }],
       status: "online"
     });
 
@@ -340,7 +340,7 @@ if (!state.configured) {
       await client.application.commands.set([
         new SlashCommandBuilder()
           .setName("ping")
-          .setDescription("Ověří dostupnost LA Fitness Discord bota.")
+          .setDescription("Ověří dostupnost LS Fitness Discord bota.")
           .toJSON()
       ]);
       console.log("[Discord] Logged in as " + client.user.tag + "; /ping command registered.");
@@ -365,7 +365,7 @@ if (!state.configured) {
     try {
       if (interaction.isChatInputCommand() && interaction.commandName === "ping") {
         await interaction.reply({
-          content: "🏋️ LA Fitness bot je online! Pong: " + client.ws.ping + " ms",
+          content: "🏋️ LS Fitness bot je online! Pong: " + client.ws.ping + " ms",
           ephemeral: true
         });
         return;
@@ -419,11 +419,11 @@ if (!state.configured) {
           ? inviterMember.roles.cache
               .filter(role => role.id !== interaction.guild.id && !role.managed)
               .sort((a, b) => b.position - a.position)
-              .first()?.name || "Tým LA Fitness"
-          : "Tým LA Fitness";
+              .first()?.name || "Tým LS Fitness"
+          : "Tým LS Fitness";
         const message =
           "**RE: Dobrý den, " + applicantName + ",** <@" + applicantId + ">\n\n" +
-          "Především bychom Vám chtěli poděkovat za Váš zájem pracovat v LA Fitness.\n" +
+          "Především bychom Vám chtěli poděkovat za Váš zájem pracovat v LS Fitness.\n" +
           "Velice rádi bychom reagovali na Vaši žádost a pozvali Vás na osobní pohovor " +
           "**" + dateTime + "** v našem fitness centru.\n\n" +
           "V případě, že by Vám termín nevyhovoval, kontaktujte nás prosím s předstihem. " +
@@ -432,11 +432,11 @@ if (!state.configured) {
           "S pozdravem,\n" +
           "**" + inviter + "**\n" +
           "*" + inviterRole + "*\n" +
-          "LA Fitness Los Santos";
+          "LS Fitness Los Santos";
         const interviewThread = await client.channels.fetch(threadId);
         if (!interviewThread || !interviewThread.isThread()) throw new Error("Vlákno s žádostí nebylo nalezeno.");
         const logoResponse = await fetch("https://lafitness.onrender.com/assets/la-fitness-logo.svg");
-        if (!logoResponse.ok) throw new Error("Logo LA Fitness se nepodařilo načíst.");
+        if (!logoResponse.ok) throw new Error("Logo LS Fitness se nepodařilo načíst.");
         const logoSvg = await logoResponse.text();
         const logoPng = await sharp(Buffer.from(logoSvg, "utf8"))
           .resize({ width: 320 })
@@ -444,7 +444,7 @@ if (!state.configured) {
           .toBuffer();
         await interviewThread.send({
           content: message,
-          files: [{ attachment: logoPng, name: "la-fitness-logo.png", description: "LA Fitness" }],
+          files: [{ attachment: logoPng, name: "la-fitness-logo.png", description: "LS Fitness" }],
           allowedMentions: { users: [applicantId] }
         });
         await interaction.reply({ content: "Pozvánka na pohovor byla odeslána do vlákna žádosti.", ephemeral: true });
